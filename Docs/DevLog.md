@@ -925,3 +925,31 @@ Goal: the roadmap's "single-region room map driven by `discoveredRooms`" - a cha
 - The user save was backed up before the partial-save test and restored byte-for-byte; the editor was left on SunkenMedina, not playing.
 
 **Limitations:** the no-chart fallback is code-reviewed only (no catalog-less scene has the pause page); bench/NPC/boss/collectible markers are the next map phase (plan section 13); undiscovered rooms are intentionally hidden, so the count is the only progress cue; focus was read programmatically - gamepad not tested on hardware; TestScene's older pause UI was not given the map page.
+
+### Player grounding: Ziri feet alignment (2026-11-22)
+
+Goal: stop the player appearing to hover above the floor. The physics body was already resting on the ground - the sprite was drawn too high.
+
+**Cause**
+
+- Every Ziri frame had a BottomCenter pivot (pivotNormY = 0), so the frame's bottom edge sat on the player root. The 1x1 BoxCollider2D is centred on that root, putting its bottom 0.5 units below the frame bottom.
+- The artwork also has transparent padding beneath the feet: 38 px in the idle frames, 13 px in walk and 15 px in run contact frames (measured from the sheet alpha). At the imported scale that adds ~0.19 / 0.10 / 0.12 units.
+- Combined, the visible feet hovered ~0.69 units above the floor at idle and ~0.56 while moving. Nothing was wrong with the ground probes, collider size or saved positions.
+
+**Fix - sprite pivots only**
+
+- Set a custom pivot on each frame so the artwork's feet land at the collider bottom (root - 0.5):
+  - Idle: pivotNormY = 0.276 = (38 + 100) / 500.
+  - Walk: 0.269 = (13 + 65) / 290.
+  - Run: 0.2667 = (15 + 65) / 300 (contact-frame padding; flight frames keep the same clip pivot so the feet lift naturally).
+- Applied through `UnityEditor.U2D.Sprites.ISpriteEditorDataProvider` (`SpriteRect.alignment = Custom`, set pivot, `SetSpriteRects` + `Apply`), because Unity 6 removed the `TextureImporter.spritesheet` route. All 42 frames updated (8 idle, 12 walk, 12 run).
+- No prefab, collider, probe, camera or scene changes - gameplay and saved coordinates are untouched. The sprite now hangs lower relative to the root; the collider still defines where the player stands.
+
+**Verified (play mode, SunkenMedina):**
+
+- After the reimport: idle range pivotNormY 0.276; movement 0.2667-0.269; clip sprite keys 8 / 12 / 12 with 0 missing; the scene player still starts on Idle_01.
+- Idle at rest: sprite feet Y = 3.007, collider bottom = 3.007, floor = 2.992 - the feet meet the collider bottom exactly; the remaining 0.015 is the physics contact skin.
+- Walking/running and landing report the same 3.007 feet/collider line; jumping lifts the feet clear of the floor (feet Y 5.322 at the sample apex) and the landing returns to the line.
+- Screenshots (game view + camera render) show the feet on the floor. Console clean; all 42 frames and the three clips verified; save backed up and restored byte-for-byte; the temporary playtest runner was removed before committing.
+
+**Limitations:** verified with keyboard state events rather than a hands-on gamepad pass; run flight frames intentionally lift the feet, so a mid-cycle frame can show air under both feet; the frame's transparent bottom padding now extends below the floor (visual only).
