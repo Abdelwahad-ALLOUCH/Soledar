@@ -1,0 +1,103 @@
+using UnityEngine;
+
+/// <summary>
+/// Region and room geometry for the pause-menu map. Bounds are world-space
+/// rectangles matching each RoomDiscovery trigger, so a room is charted exactly
+/// where the player discovers it. Undiscovered rooms stay off the map entirely —
+/// the footer count ("n of m chambers charted") tells the player the chart is
+/// incomplete without revealing where the missing rooms are.
+///
+/// Add a region here when a new scene gets room triggers, then run
+/// 'Tools > Soledar > Apply HUD Design (active scene)' so the pause overlay has
+/// a Map page.
+/// </summary>
+public static class RoomCatalog
+{
+    public class Room
+    {
+        public string Id;
+        public string Name;
+        public Rect Bounds;
+    }
+
+    public class Region
+    {
+        public string SceneName;
+        public string DisplayName;
+        public Room[] Rooms;
+    }
+
+    private static readonly Region sunkenMedina = new Region
+    {
+        SceneName = "SunkenMedina",
+        DisplayName = "The Sunken Medina",
+        // Triggers from SunkenMedinaBootstrap (centre + size -> world rect).
+        Rooms = new[]
+        {
+            new Room { Id = "medina_start",    Name = "Medina Gate",   Bounds = Rect.MinMaxRect(-2f, -4f,  8f,  4f) },
+            new Room { Id = "medina_street",   Name = "Sunken Street", Bounds = Rect.MinMaxRect(13f, -4f, 27f,  4f) },
+            new Room { Id = "medina_rooftops", Name = "Rooftop Walk",  Bounds = Rect.MinMaxRect(30f,  4f, 46f, 16f) },
+            new Room { Id = "broken_riad",     Name = "Broken Riad",   Bounds = Rect.MinMaxRect(50f,  0f, 64f, 10f) },
+        },
+    };
+
+    private static readonly Region silentPalace = new Region
+    {
+        SceneName = "SilentPalace",
+        DisplayName = "The Silent Palace",
+        // Triggers from SilentPalaceBootstrap (centre + size -> world rect).
+        Rooms = new[]
+        {
+            new Room { Id = "palace_entry_hall",  Name = "Entry Hall", Bounds = Rect.MinMaxRect(1f,  0f, 19f, 12f) },
+            new Room { Id = "palace_gallery",     Name = "Gallery",    Bounds = Rect.MinMaxRect(23f, 0f, 39f, 12f) },
+            new Room { Id = "palace_upper_hall",  Name = "Upper Hall", Bounds = Rect.MinMaxRect(39f, 9f, 73f, 21f) },
+        },
+    };
+
+    private static readonly Region[] regions = { sunkenMedina, silentPalace };
+
+    /// <summary>Region charted by a scene, or null when the scene has no map.</summary>
+    public static Region GetRegion(string sceneName)
+    {
+        for (int i = 0; i < regions.Length; i++)
+        {
+            if (regions[i].SceneName == sceneName)
+                return regions[i];
+        }
+
+        return null;
+    }
+
+    /// <summary>World-space union of every room in the region.</summary>
+    public static Rect GetBounds(Region region)
+    {
+        if (region == null || region.Rooms == null || region.Rooms.Length == 0)
+            return new Rect(0f, 0f, 1f, 1f);
+
+        Rect bounds = region.Rooms[0].Bounds;
+        for (int i = 1; i < region.Rooms.Length; i++)
+        {
+            Rect room = region.Rooms[i].Bounds;
+            bounds.xMin = Mathf.Min(bounds.xMin, room.xMin);
+            bounds.yMin = Mathf.Min(bounds.yMin, room.yMin);
+            bounds.xMax = Mathf.Max(bounds.xMax, room.xMax);
+            bounds.yMax = Mathf.Max(bounds.yMax, room.yMax);
+        }
+
+        return bounds;
+    }
+
+    /// <summary>Room containing a world position, or null when standing in a corridor.</summary>
+    public static Room FindRoom(Region region, Vector2 worldPosition)
+    {
+        if (region == null || region.Rooms == null) return null;
+
+        for (int i = 0; i < region.Rooms.Length; i++)
+        {
+            if (region.Rooms[i].Bounds.Contains(worldPosition))
+                return region.Rooms[i];
+        }
+
+        return null;
+    }
+}

@@ -19,6 +19,8 @@ using UnityEngine.UI;
 ///   - resumeButton:   "PausePanel/ResumeButton"
 ///   - abilitiesButton:"PausePanel/AbilitiesButton" (opens the owned-abilities page)
 ///   - abilitiesPanel: "PausePanel/AbilitiesPanel" (AbilitiesPanel)
+///   - mapButton:      "PausePanel/MapButton" (opens the region map page)
+///   - mapPanel:       "PausePanel/MapPanel" (MapPanel)
 ///   - mainMenuButton: "PausePanel/MainMenuButton" (returns to the title screen)
 ///   - quitButton:     "PausePanel/QuitButton"
 /// </summary>
@@ -30,6 +32,8 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private Button resumeButton;
     [SerializeField] private Button abilitiesButton;
     [SerializeField] private AbilitiesPanel abilitiesPanel;
+    [SerializeField] private Button mapButton;
+    [SerializeField] private MapPanel mapPanel;
     [SerializeField] private Button mainMenuButton;
     [SerializeField] private Button quitButton;
     [Tooltip("Optional: keyboard/gamepad focus target when the menu opens.")]
@@ -60,6 +64,12 @@ public class PauseMenu : MonoBehaviour
         if (abilitiesPanel != null)
             abilitiesPanel.Closed += RestorePauseFocus;
 
+        if (mapButton != null)
+            mapButton.onClick.AddListener(OpenMap);
+
+        if (mapPanel != null)
+            mapPanel.Closed += RestoreMapFocus;
+
         if (mainMenuButton != null)
             mainMenuButton.onClick.AddListener(ReturnToMainMenu);
 
@@ -89,6 +99,7 @@ public class PauseMenu : MonoBehaviour
         // Always open on the action list, never on the page left behind by the
         // previous session.
         if (abilitiesPanel != null) abilitiesPanel.Close();
+        if (mapPanel != null) mapPanel.Close();
 
         IsPaused = true;
         previousTimeScale = Time.timeScale;
@@ -107,6 +118,7 @@ public class PauseMenu : MonoBehaviour
         if (!IsPaused) return;
 
         if (abilitiesPanel != null) abilitiesPanel.Close();
+        if (mapPanel != null) mapPanel.Close();
 
         IsPaused = false;
         Time.timeScale = previousTimeScale > 0f ? previousTimeScale : 1f;
@@ -134,6 +146,7 @@ public class PauseMenu : MonoBehaviour
         }
 
         if (abilitiesPanel != null) abilitiesPanel.Close();
+        if (mapPanel != null) mapPanel.Close();
 
         IsPaused = false;
 
@@ -167,11 +180,30 @@ public class PauseMenu : MonoBehaviour
         abilitiesPanel.Open();
     }
 
+    /// <summary>Shows the region map page on top of the pause overlay.</summary>
+    public void OpenMap()
+    {
+        if (mapPanel == null)
+        {
+            Debug.LogWarning("[PauseMenu] No MapPanel wired — the page cannot open.", this);
+            return;
+        }
+
+        mapPanel.Open();
+    }
+
     /// <summary>Returns keyboard/gamepad focus to the button that opened the page.</summary>
     private void RestorePauseFocus()
     {
         if (EventSystem.current != null && abilitiesButton != null)
             EventSystem.current.SetSelectedGameObject(abilitiesButton.gameObject);
+    }
+
+    /// <summary>Returns focus to Map after its page closes (sibling of RestorePauseFocus).</summary>
+    private void RestoreMapFocus()
+    {
+        if (EventSystem.current != null && mapButton != null)
+            EventSystem.current.SetSelectedGameObject(mapButton.gameObject);
     }
 
     private void Quit()

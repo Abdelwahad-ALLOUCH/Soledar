@@ -878,7 +878,7 @@ The brief was "add double jump and wall jump". Double jump already existed from 
 
 ### Double jump (Wind of the Atlas)
 
-No behaviour change: the second mid-air jump was already implemented and intentionally gated behind `SaveManager.HasAbility("windOfAtlas")` — the plan's "Double jump — Unlockable ability", sold by the Silent Merchant as the Wind of the Atlas charm (25 dirhams; the demo slice contains 30). To make it testable without the purchase, `Tools > Soledar > Unlock Wind of the Atlas (Debug)` marks the ability unlocked and saves; it works immediately in play mode. The pause Abilities page already lists Wall Jump as base kit and Wind of the Atlas only when owned.
+No behaviour change: the second mid-air jump was already implemented and intentionally gated behind `SaveManager.HasAbility("windOfAtlas")` ï¿½ the plan's "Double jump ï¿½ Unlockable ability", sold by the Silent Merchant as the Wind of the Atlas charm (25 dirhams; the demo slice contains 30). To make it testable without the purchase, `Tools > Soledar > Unlock Wind of the Atlas (Debug)` marks the ability unlocked and saves; it works immediately in play mode. The pause Abilities page already lists Wall Jump as base kit and Wind of the Atlas only when owned.
 
 **Verified (play mode, SunkenMedina; keyboard events injected through the Input System, sampled at 20 Hz):**
 - Locked: takeoff `vy 12.0`, second press at t=0.60 s produced no impulse (`vy -5.7 -> -6.8`); apex 5.83.
@@ -888,3 +888,40 @@ No behaviour change: the second mid-air jump was already implemented and intenti
 - Console clean; the pre-test save was backed up and restored byte-for-byte afterwards (no test unlocks left behind).
 
 **Limitations:** keyboard state events, not hands-on play; gamepad not tested on hardware; the wall tests used the demo's interior wall columns (face positions verified by physics probes), not final art; forces/coyote stay at their authored values and still deserve a hands-on feel pass. Same-wall ratcheting remains possible by holding into the wall (normal for the genre; the plan's "no infinite wall climbing" refers to climbing without jumping).
+
+### Pause menu: region map (2026-11-22)
+
+Goal: the roadmap's "single-region room map driven by `discoveredRooms`" - a chart of the region that fills in as rooms are discovered, without ever revealing rooms the player has not seen.
+
+**Data - `Core/RoomCatalog.cs`** (new)
+
+- One entry per region: scene name, display name, and rooms with a display name and world-space rect. The rects match the `RoomDiscovery` triggers (4 in SunkenMedina, 3 in SilentPalace), so a room is charted exactly where it is discovered.
+- `GetRegion(sceneName)`, `GetBounds(region)` (union) and `FindRoom(region, worldPosition)` drive the page. Add a region here when a new scene gets room triggers - no scene work per room.
+
+**Page - `UI/MapPanel.cs`** (new)
+
+- Full-screen pause page built as a sibling of the Abilities page. The chart is generated at runtime: clear the map area, fit the region's world bounds into it preserving aspect, then draw one plate per discovered room, with the current room tinted and edged in gold.
+- A gold diamond marks the live player position (clamped inside the framed area). The player is the one in the active scene, so the chart is always current.
+- Footer reads "Medina Gate - every chamber charted" or "Sunken Street - 2 of 4 chambers charted". Undiscovered rooms are deliberately not drawn; the count is the only hint that the chart is incomplete.
+- Focus starts and stays on Back (the pause actions are covered). `Closed` lets the pause menu restore focus; a no-chart fallback covers scenes without a catalog entry.
+
+**Pause menu - `UI/PauseMenu.cs`**
+
+- New Map button between Abilities and Main Menu. Reading order is Resume, Abilities, Map, Main Menu, Quit; up/down walks the chain one step at a time.
+- Opening the menu always shows the action list; Resume, pause restore and Return to Main Menu close both pages. Back returns focus to the Map button.
+
+**Tooling - `Scripts/Editor/SoledarUIPolish.cs`**
+
+- `Apply()` now builds/refreshes the map page: MAP title, region line, framed sheet (820x540), footer and Back - idempotent like the Abilities page.
+- Repositions the pause stack for the extra button: Resume (0, 44), Abilities (0, -24), Map (0, -88), Main Menu (0, -152), Quit (0, -216).
+- Wires `PauseMenu.mapButton` / `mapPanel`; applied to SunkenMedina and SilentPalace and saved.
+
+**Verified (play mode):**
+
+- SunkenMedina with the 4/4 save: region "The Sunken Medina", four room plates + one gold marker, footer "Medina Gate - every chamber charted"; focus on MapBackButton, Back closes and focuses MapButton, reopening rebuilds the same five children (no duplicates), Resume restores timeScale 1.
+- Controlled partial save (start + rooftops only): only two plates drawn, footer "Medina Gate - 2 of 4 chambers charted".
+- SilentPalace on arrival: "The Silent Palace", one plate (Entry Hall) + marker, footer "Entry Hall - 1 of 3 chambers charted".
+- Scene integrity: each scene has exactly one UI, PausePanel, AbilitiesPanel, MapPanel and EventSystem; the pass adds exactly 12 objects per scene (page + Back + labels + Map button). Console clean.
+- The user save was backed up before the partial-save test and restored byte-for-byte; the editor was left on SunkenMedina, not playing.
+
+**Limitations:** the no-chart fallback is code-reviewed only (no catalog-less scene has the pause page); bench/NPC/boss/collectible markers are the next map phase (plan section 13); undiscovered rooms are intentionally hidden, so the count is the only progress cue; focus was read programmatically - gamepad not tested on hardware; TestScene's older pause UI was not given the map page.

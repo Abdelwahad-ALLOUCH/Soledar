@@ -519,27 +519,37 @@ public static class SoledarUIPolish
             new Vector2(0f, 44f), new Vector2(320f, 56f), PauseTone.Primary);
         Button abilities = StylePauseButton(panel, "AbilitiesButton", "Abilities",
             new Vector2(0f, -24f), new Vector2(320f, 48f), PauseTone.Secondary);
+        Button map = StylePauseButton(panel, "MapButton", "Map",
+            new Vector2(0f, -88f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button mainMenu = StylePauseButton(panel, "MainMenuButton", "Main Menu",
-            new Vector2(0f, -96f), new Vector2(320f, 48f), PauseTone.Secondary);
+            new Vector2(0f, -152f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button quit = StylePauseButton(panel, "QuitButton", "Quit",
-            new Vector2(0f, -164f), new Vector2(320f, 48f), PauseTone.Quiet);
+            new Vector2(0f, -216f), new Vector2(320f, 48f), PauseTone.Quiet);
 
-        // Keep reading order (Resume, Abilities, Main Menu, Quit) even when a
-        // button was created later in the scene's life.
+        // Keep reading order (Resume, Abilities, Map, Main Menu, Quit) even when
+        // a button was created later in the scene's life.
         if (abilities != null && mainMenu != null
             && abilities.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
             abilities.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
+        if (map != null && mainMenu != null
+            && map.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
+            map.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
+        if (abilities != null && map != null
+            && abilities.transform.GetSiblingIndex() > map.transform.GetSiblingIndex())
+            abilities.transform.SetSiblingIndex(map.transform.GetSiblingIndex());
         if (mainMenu != null && quit != null
             && mainMenu.transform.GetSiblingIndex() > quit.transform.GetSiblingIndex())
             mainMenu.transform.SetSiblingIndex(quit.transform.GetSiblingIndex());
 
         // One vertical chain, so up/down always moves exactly one step.
         SetNavigation(resume, null, abilities);
-        SetNavigation(abilities, resume, mainMenu);
-        SetNavigation(mainMenu, abilities, quit);
+        SetNavigation(abilities, resume, map);
+        SetNavigation(map, abilities, mainMenu);
+        SetNavigation(mainMenu, map, quit);
         SetNavigation(quit, mainMenu, null);
 
         AbilitiesPanel abilitiesPanel = EnsureAbilitiesPanel(panel);
+        MapPanel mapPanel = EnsureMapPanel(panel);
 
         PauseMenu pause = canvas.GetComponent<PauseMenu>();
         if (pause != null)
@@ -548,6 +558,8 @@ public static class SoledarUIPolish
             SetObject(serialized, "defaultSelection", resume != null ? resume.gameObject : null);
             SetObject(serialized, "abilitiesButton", abilities);
             SetObject(serialized, "abilitiesPanel", abilitiesPanel);
+            SetObject(serialized, "mapButton", map);
+            SetObject(serialized, "mapPanel", mapPanel);
             SetObject(serialized, "mainMenuButton", mainMenu);
             SerializedProperty scene = serialized.FindProperty("mainMenuScene");
             if (scene != null) scene.stringValue = "MainMenu";
@@ -708,6 +720,162 @@ public static class SoledarUIPolish
         }
 
         return panelComponent;
+    }
+
+    /// <summary>
+    /// Builds/refreshes the region-map page inside the pause overlay. The page
+    /// is a full-screen ink cover with a framed map area; rooms and the player
+    /// marker are generated at runtime by MapPanel, so no room art lives here.
+    /// </summary>
+    private static MapPanel EnsureMapPanel(Transform pausePanel)
+    {
+        Transform existing = FindDeep(pausePanel, "MapPanel");
+        GameObject page;
+
+        if (existing == null)
+        {
+            page = new GameObject("MapPanel", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(MapPanel));
+            Undo.RegisterCreatedObjectUndo(page, "Create MapPanel");
+            page.transform.SetParent(pausePanel, false);
+        }
+        else
+        {
+            page = existing.gameObject;
+            if (page.GetComponent<MapPanel>() == null)
+                Undo.AddComponent<MapPanel>(page);
+        }
+
+        page.transform.SetAsLastSibling(); // draw over the pause actions
+
+        RectTransform pageRect = (RectTransform)page.transform;
+        pageRect.anchorMin = Vector2.zero;
+        pageRect.anchorMax = Vector2.one;
+        pageRect.offsetMin = Vector2.zero;
+        pageRect.offsetMax = Vector2.zero;
+
+        Image background = page.GetComponent<Image>();
+        if (background == null) background = page.AddComponent<Image>();
+        background.color = SoledarUITheme.Ink;
+        background.raycastTarget = true; // swallow clicks meant for the actions behind
+
+        /* ---------------- title + region line ---------------- */
+
+        Transform titleT = EnsurePageText(page.transform, "MapTitle",
+            "MAP", SoledarUITheme.TitleSize, SoledarUITheme.Gold, FontStyle.Bold);
+        PlaceTopCentre((RectTransform)titleT, -68f, new Vector2(720f, 52f));
+
+        Transform regionT = EnsurePageText(page.transform, "MapRegion",
+            "—", SoledarUITheme.HeadingSize, SoledarUITheme.Ivory, FontStyle.Normal);
+        PlaceTopCentre((RectTransform)regionT, -132f, new Vector2(760f, 32f));
+
+        /* ---------------- framed map area ---------------- */
+
+        Transform frameT = FindDeep(page.transform, "MapFrame");
+        if (frameT == null)
+        {
+            GameObject frameGO = new GameObject("MapFrame", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image), typeof(Outline));
+            Undo.RegisterCreatedObjectUndo(frameGO, "Create MapFrame");
+            frameGO.transform.SetParent(page.transform, false);
+            frameT = frameGO.transform;
+        }
+
+        PlaceTopCentre((RectTransform)frameT, -176f, new Vector2(820f, 540f));
+
+        Image frameImage = frameT.GetComponent<Image>();
+        if (frameImage == null) frameImage = frameT.gameObject.AddComponent<Image>();
+        frameImage.color = SoledarUITheme.Panel;
+        frameImage.raycastTarget = false;
+
+        Outline frameOutline = frameT.GetComponent<Outline>();
+        if (frameOutline == null) frameOutline = frameT.gameObject.AddComponent<Outline>();
+        frameOutline.effectColor = SoledarUITheme.Rule;
+        frameOutline.effectDistance = new Vector2(1f, -1f);
+        frameOutline.useGraphicAlpha = true;
+
+        Transform areaT = FindDeep(frameT, "MapArea");
+        if (areaT == null)
+        {
+            GameObject areaGO = new GameObject("MapArea", typeof(RectTransform));
+            Undo.RegisterCreatedObjectUndo(areaGO, "Create MapArea");
+            areaGO.transform.SetParent(frameT, false);
+            areaT = areaGO.transform;
+        }
+
+        RectTransform areaRect = (RectTransform)areaT;
+        areaRect.anchorMin = Vector2.zero;
+        areaRect.anchorMax = Vector2.one;
+        areaRect.offsetMin = new Vector2(24f, 24f);
+        areaRect.offsetMax = new Vector2(-24f, -24f);
+
+        Transform footerT = EnsurePageText(page.transform, "MapFooter",
+            string.Empty, SoledarUITheme.SmallSize, SoledarUITheme.Muted, FontStyle.Normal);
+        PlaceTopCentre((RectTransform)footerT, -728f, new Vector2(820f, 32f));
+
+        // Reuses the pause button styling (plate, label, focus bar) so Back
+        // belongs to the same family as the Abilities page.
+        Button back = StylePauseButton(page.transform, "MapBackButton", "Back",
+            Vector2.zero, new Vector2(320f, 48f), PauseTone.Secondary);
+
+        RectTransform backRect = (RectTransform)back.transform;
+        backRect.anchorMin = new Vector2(0.5f, 0f);
+        backRect.anchorMax = new Vector2(0.5f, 0f);
+        backRect.pivot = new Vector2(0.5f, 0f);
+        backRect.anchoredPosition = new Vector2(0f, 64f);
+
+        Navigation navigation = back.navigation;
+        navigation.mode = Navigation.Mode.None;
+        back.navigation = navigation;
+
+        MapPanel panelComponent = page.GetComponent<MapPanel>();
+        SerializedObject pageSerialized = new SerializedObject(panelComponent);
+        SetObject(pageSerialized, "mapArea", areaRect);
+        SetObject(pageSerialized, "regionText", regionT.GetComponent<Text>());
+        SetObject(pageSerialized, "footerText", footerT.GetComponent<Text>());
+        SetObject(pageSerialized, "backButton", back);
+        pageSerialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(panelComponent);
+
+        if (page.activeSelf)
+        {
+            Undo.RecordObject(page, "Hide MapPanel");
+            page.SetActive(false);
+        }
+
+        return panelComponent;
+    }
+
+    /// <summary>Finds or creates a plain child Text on a pause page.</summary>
+    private static Transform EnsurePageText(Transform parent, string name, string content,
+        int size, Color color, FontStyle style)
+    {
+        Transform existing = FindDeep(parent, name);
+        if (existing != null) return existing;
+
+        GameObject go = new GameObject(name, typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Text));
+        Undo.RegisterCreatedObjectUndo(go, "Create " + name);
+        go.transform.SetParent(parent, false);
+
+        Text text = go.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.text = content;
+        text.fontSize = size;
+        text.fontStyle = style;
+        text.color = color;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.raycastTarget = false;
+        return go.transform;
+    }
+
+    private static void PlaceTopCentre(RectTransform rect, float y, Vector2 size)
+    {
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, y);
+        rect.sizeDelta = size;
     }
 
     /// <summary>Creates a pause button in scenes authored before it existed.</summary>
