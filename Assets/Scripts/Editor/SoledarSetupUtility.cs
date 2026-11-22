@@ -1668,6 +1668,19 @@ public static class SoledarSetupUtility
         }
     }
 
+    /// <summary>
+    /// Debug helper: unlocks the merchant's Wind of the Atlas charm so the
+    /// double jump can be playtested without earning 25 dirhams first.
+    /// Works immediately in play mode (PlayerMovement reads the save per jump).
+    /// </summary>
+    [MenuItem("Tools/Soledar/Unlock Wind of the Atlas (Debug)")]
+    public static void UnlockWindOfAtlas()
+    {
+        SaveManager save = SaveManager.EnsureInstance();
+        save.MarkAbilityUnlocked(AbilityCatalog.WindOfAtlas);
+        Debug.Log("[SoledarSetup] Wind of the Atlas unlocked — press Jump again in mid-air to double jump.");
+    }
+
     /* ===================== Phase 4 helpers ===================== */
 
     /// <summary>Every Door registers in SaveManager by doorName — names must be unique.</summary>

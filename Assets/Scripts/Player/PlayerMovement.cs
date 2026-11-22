@@ -3,8 +3,9 @@ using UnityEngine;
 /// <summary>
 /// Player movement controller for Soledar.
 /// Run, variable-height jump with coyote time + jump buffering, wall slide,
-/// wall jump, and dash with a ghost trail — all fed by PlayerInputReader
-/// (Unity Input System, keyboard + gamepad).
+/// wall jump (with a short wall-coyote grace), the unlockable Wind of the
+/// Atlas double jump, and dash with a ghost trail — all fed by
+/// PlayerInputReader (Unity Input System, keyboard + gamepad).
 ///
 /// IMPORTANT: public field names below are serialized in the scene/prefab.
 /// Do NOT rename them (moveSpeed, jumpForce, coyoteTime, ...) without checking
@@ -39,6 +40,8 @@ public class PlayerMovement : MonoBehaviour
     public float wallSlideSpeed = 2f;
     public Vector2 wallJumpForce = new Vector2(8f, 12f);
     public float wallJumpLockTime = 0.2f;
+    [Tooltip("Grace period after leaving a wall during which a jump still kicks off it.")]
+    public float wallCoyoteTime = 0.1f;
 
     /* ===================== DASH ===================== */
     [Header("Dash")]
@@ -68,6 +71,8 @@ public class PlayerMovement : MonoBehaviour
 
     private bool isWallSliding;
     private float wallJumpLockCounter;
+    private float wallCoyoteCounter;
+    private int lastWallSide = 1;
 
     private bool isDashing;
     private float dashTime;
@@ -84,8 +89,11 @@ public class PlayerMovement : MonoBehaviour
     public bool IsWallSliding { get { return isWallSliding; } }
     public bool IsDashing { get { return isDashing; } }
 
-    /// <summary>True when the player's ground ray hits the ground layer right now.</summary>
+    /// <summary>True when the player's feet probe hits the ground layer right now.</summary>
     public bool IsGroundedNow { get { return IsGrounded(); } }
+
+    /// <summary>True when the wall probe facing the player hits the ground layer right now.</summary>
+    public bool IsTouchingWallNow { get { return IsTouchingWall(); } }
 
     /// <summary>
     /// True while another system owns the player's feet — currently the
@@ -134,6 +142,7 @@ public class PlayerMovement : MonoBehaviour
         jumpBufferCounter -= Time.deltaTime;
         dashCooldownTimer -= Time.deltaTime;
         wallJumpLockCounter -= Time.deltaTime;
+        wallCoyoteCounter -= Time.deltaTime;
 
         if (playerHealth != null && playerHealth.IsDead)
             return; // frozen during the respawn sequence
@@ -190,17 +199,23 @@ public class PlayerMovement : MonoBehaviour
             coyoteCounter = 0;
         }
 
-        if (jumpBufferCounter > 0 && isWallSliding)
+        if (jumpBufferCounter > 0 && (isWallSliding || wallCoyoteCounter > 0f))
         {
+            // Push away from the wall the player was clinging to. lastWallSide
+            // survives the short wall-coyote window, when FacingDirection may
+            // already have flipped back toward the input.
             rb.linearVelocity = new Vector2(
-                -FacingDirection * wallJumpForce.x,
+                -lastWallSide * wallJumpForce.x,
                 wallJumpForce.y
             );
+            FacingDirection = -lastWallSide;
             wallJumpLockCounter = wallJumpLockTime;
+            wallCoyoteCounter = 0f;
             jumpBufferCounter = 0;
         }
 
         if (jumpBufferCounter > 0 && coyoteCounter <= 0f && !isWallSliding &&
+            wallCoyoteCounter <= 0f &&
             doubleJumpAvailable && SaveManager.EnsureInstance().HasAbility(doubleJumpAbilityName))
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, doubleJumpForce);
@@ -213,9 +228,25 @@ public class PlayerMovement : MonoBehaviour
 
     void HandleWallSlide(float moveInput)
     {
-        if (IsTouchingWall() && !IsGrounded() && moveInput == FacingDirection)
+        // A wall jump must carry the player away before the slide can
+        // re-assert itself: on the next frame the player is still adjacent to
+        // the wall, and clamping velocity back to -wallSlideSpeed would eat
+        // the jump's vertical impulse (leaving only the sideways kick).
+        if (wallJumpLockCounter > 0f)
+        {
+            isWallSliding = false;
+            return;
+        }
+
+        // Analog-safe: a partial stick push toward the wall must still cling
+        // (the old exact float comparison only worked on keyboard).
+        bool pressingIntoWall = moveInput * FacingDirection > 0.3f;
+
+        if (IsTouchingWall() && !IsGrounded() && pressingIntoWall)
         {
             isWallSliding = true;
+            lastWallSide = FacingDirection;
+            wallCoyoteCounter = wallCoyoteTime;
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, -wallSlideSpeed);
         }
         else
@@ -297,6 +328,7 @@ public class PlayerMovement : MonoBehaviour
         isWallSliding = false;
         doubleJumpAvailable = true;
         wallJumpLockCounter = 0f;
+        wallCoyoteCounter = 0f;
         coyoteCounter = 0f;
         ghostTimer = 0f;
 
@@ -330,6 +362,7 @@ public class PlayerMovement : MonoBehaviour
         coyoteCounter = 0f;
         jumpBufferCounter = 0f;
         wallJumpLockCounter = 0f;
+        wallCoyoteCounter = 0f;
         ghostTimer = 0f;
         isWallSliding = false;
 
@@ -360,12 +393,24 @@ public class PlayerMovement : MonoBehaviour
     bool IsTouchingWall()
     {
         if (wallCheck == null) return false;
-        return Physics2D.Raycast(
-            wallCheck.position,
-            Vector2.right * FacingDirection,
-            checkDistance,
-            groundLayer
+
+        // The WallCheck child is authored at +0.6 x and the player root no
+        // longer mirrors for facing (Ziri flips the sprite only), so a left
+        // wall would be probed on the wrong side. Mirror the probe point from
+        // the authored offset, and use a short box instead of a single ray:
+        // a ray can slip through a tilemap seam exactly at the player's hip.
+        float offset = Mathf.Abs(wallCheck.localPosition.x);
+        Vector2 probe = new Vector2(
+            transform.position.x + FacingDirection * offset,
+            wallCheck.position.y
         );
+
+        return Physics2D.OverlapBox(
+            probe,
+            new Vector2(checkDistance * 2f, 0.8f),
+            0f,
+            groundLayer
+        ) != null;
     }
 
     /* ===================== DEBUG ===================== */
@@ -384,10 +429,13 @@ public class PlayerMovement : MonoBehaviour
         if (wallCheck != null)
         {
             Gizmos.color = Color.blue;
-            Gizmos.DrawLine(
-                wallCheck.position,
-                wallCheck.position + Vector3.right * FacingDirection * checkDistance
+            float offset = Mathf.Abs(wallCheck.localPosition.x);
+            Vector3 probe = new Vector3(
+                transform.position.x + FacingDirection * offset,
+                wallCheck.position.y,
+                0f
             );
+            Gizmos.DrawWireCube(probe, new Vector3(checkDistance * 2f, 0.8f, 0f));
         }
     }
 }

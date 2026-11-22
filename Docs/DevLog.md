@@ -863,3 +863,28 @@ The player sprite was a single static image; Ziri now animates from a supplied f
 **Verified (play mode, SunkenMedina):** player spawns and animates in Idle; setting velocity to 6 switches to Walk with the correct clip and advancing frames; setting velocity to 16 switches to Run; `Speed` follows `Rigidbody2D.linearVelocity.x`; facing mirrors via `PlayerMovement.FacingDirection`; console clean (no CS/runtime errors). A 800Ã—700 in-game capture of each state was saved to `Temp/`.
 
 **Limitations:** Run was only exercised synthetically via rigidbody velocity (no dash/knockback trigger in the test); gamepad not tested on hardware; the default SpriteRenderer sprite comes from the v3 idle sheet while the Animator supplies per-frame sprites; the legacy `ZiriVisual` child path is no longer used but the component remains for fallback bobbing.
+
+### Movement: wall-jump reliability & the Wind of the Atlas path (2026-11-22)
+
+The brief was "add double jump and wall jump". Double jump already existed from the merchant work, gated behind the plan's Wind of the Atlas; wall jump existed since Phase 1 but was not usable in practice.
+
+### Wall jump (base kit)
+
+- **Broken left-wall probe.** `PlayerMovement.IsTouchingWall()` cast a single ray from the `WallCheck` child, which is authored at a fixed local `+0.6 x`. The player root no longer mirrors for facing (the Ziri rework flips the sprite and `FacingDirection` only), so a left wall was probed on the *right* side of the player and could never be detected. The ray was replaced by a box probe mirrored from the authored offset: centre `player.x + FacingDirection * |wallCheck.localX|`, size `0.2 x 0.8`, on the ground layer. Same seam-proofing as the Phase 5 ground check, and the gizmo now draws the box.
+- **Analog sticks.** The cling test was `moveInput == FacingDirection`, which only passes on keyboard (a partial stick reads 0.7, never exactly 1). It is now `moveInput * FacingDirection > 0.3f`.
+- **The vertical impulse was being eaten.** Telemetry showed the horizontal kick (+8 / -8) landing but `vy` staying at the slide value. `HandleWallSlide` runs before `HandleJump` every frame; the player is still adjacent to the wall on the frame after a wall jump, so the slide re-clamped `vy` to `-wallSlideSpeed` and discarded the jump. The slide now skips entirely while `wallJumpLockCounter > 0`. Before the fix the trajectory after a "wall jump" was a fall with sideways drift; after it, `vy` stays 12 and the player gains ~2.3 tiles per kick.
+- **Wall coyote + remembered side.** New `wallCoyoteTime` (0.1 s; a new serialized field, so existing prefab/scene instances take the code default). While clinging, `lastWallSide = FacingDirection` and the timer refreshes; releasing the wall and pressing Jump within the grace still performs a wall jump away from that wall. `FacingDirection` flips away from the wall on a wall jump, and the timer is cleared by `PogoBounce`/`ResetState` along with the other transient state.
+- **Observability:** public `IsTouchingWallNow` accessor for tests/AI.
+
+### Double jump (Wind of the Atlas)
+
+No behaviour change: the second mid-air jump was already implemented and intentionally gated behind `SaveManager.HasAbility("windOfAtlas")` — the plan's "Double jump — Unlockable ability", sold by the Silent Merchant as the Wind of the Atlas charm (25 dirhams; the demo slice contains 30). To make it testable without the purchase, `Tools > Soledar > Unlock Wind of the Atlas (Debug)` marks the ability unlocked and saves; it works immediately in play mode. The pause Abilities page already lists Wall Jump as base kit and Wind of the Atlas only when owned.
+
+**Verified (play mode, SunkenMedina; keyboard events injected through the Input System, sampled at 20 Hz):**
+- Locked: takeoff `vy 12.0`, second press at t=0.60 s produced no impulse (`vy -5.7 -> -6.8`); apex 5.83.
+- Debug unlock menu executed, `HasAbility` true; the same sequence then spiked `vy` to 10.4 on the second press and reached apex 7.17.
+- Wall slide at `vy -2.0` and wall jump from a **left** wall (face x=4.0): `vx +8.0, vy 11.4`, rising 5.85 -> 8.17. From a **right** wall (face x=39.6): `vx -8.0, vy 10.8`. From a left-facing wall (face x=41.6): `vx +8.0, vy 12.0`.
+- Wall coyote: released the wall, jumped 0.06 s later -> `vx +8.0, vy 12.0`, facing flipped to +1.
+- Console clean; the pre-test save was backed up and restored byte-for-byte afterwards (no test unlocks left behind).
+
+**Limitations:** keyboard state events, not hands-on play; gamepad not tested on hardware; the wall tests used the demo's interior wall columns (face positions verified by physics probes), not final art; forces/coyote stay at their authored values and still deserve a hands-on feel pass. Same-wall ratcheting remains possible by holding into the wall (normal for the genre; the plan's "no infinite wall climbing" refers to climbing without jumping).
