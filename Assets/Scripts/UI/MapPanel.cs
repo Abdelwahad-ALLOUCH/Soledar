@@ -6,14 +6,16 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The pause menu's Map page: the current region's discovered rooms drawn as
-/// plates, with a gold marker for the player's position. Rooms that have not
-/// been discovered are not drawn at all; the footer count communicates how much
-/// of the region is still uncharted.
+/// plates, an ivory seat bar for each charted Forgotten Bench and a gold marker
+/// for the player's position. Rooms that have not been discovered are not drawn
+/// at all; the footer count communicates how much of the region is still
+/// uncharted.
 ///
 /// Layout and page shell are authored by
-/// 'Tools > Soledar > Apply HUD Design (active scene)'; rooms and the marker are
-/// generated at runtime from RoomCatalog + SaveManager, so a new room needs no
-/// scene work. Focus rests on Back (the pause actions are covered by this page).
+/// 'Tools > Soledar > Apply HUD Design (active scene)'; rooms, benches and the
+/// markers are generated at runtime from RoomCatalog + SaveManager, so a new
+/// room or bench needs no scene work. Focus rests on Back (the pause actions are
+/// covered by this page).
 /// </summary>
 [DisallowMultipleComponent]
 public class MapPanel : MonoBehaviour
@@ -104,6 +106,17 @@ public class MapPanel : MonoBehaviour
             CreateRoomCell(room, room == currentRoom, worldBounds, scale, padX, padY);
         }
 
+        if (region.Benches != null)
+        {
+            for (int i = 0; i < region.Benches.Length; i++)
+            {
+                RoomCatalog.Bench bench = region.Benches[i];
+                if (!save.IsRoomDiscovered(bench.RoomId)) continue;
+
+                CreateBenchMarker(bench, worldBounds, scale, padX, padY);
+            }
+        }
+
         if (playerPosition.HasValue)
         {
             CreatePlayerMarker(playerPosition.Value, worldBounds, scale, padX, padY, area);
@@ -181,6 +194,35 @@ public class MapPanel : MonoBehaviour
         labelRect.anchorMax = Vector2.one;
         labelRect.offsetMin = new Vector2(6f, 4f);
         labelRect.offsetMax = new Vector2(-6f, -4f);
+    }
+
+    private void CreateBenchMarker(RoomCatalog.Bench bench, Rect worldBounds, float scale,
+        float padX, float padY)
+    {
+        float markerX = (bench.Position.x - worldBounds.xMin) * scale + padX;
+        float markerY = (worldBounds.yMax - bench.Position.y) * scale + padY;
+
+        GameObject marker = new GameObject("BenchMarker", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image));
+        marker.transform.SetParent(mapArea, false);
+
+        RectTransform rect = (RectTransform)marker.transform;
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(markerX, -markerY);
+        rect.sizeDelta = new Vector2(10f, 6f);
+
+        // Ivory seat bar with an ink outline: reads as a bench and stays
+        // distinct from the gold player diamond and the gold current-room tint.
+        Image image = marker.GetComponent<Image>();
+        image.color = SoledarUITheme.Ivory;
+        image.raycastTarget = false;
+
+        Outline edge = marker.AddComponent<Outline>();
+        edge.effectColor = SoledarUITheme.Ink;
+        edge.effectDistance = new Vector2(1f, -1f);
+        edge.useGraphicAlpha = true;
     }
 
     private void CreatePlayerMarker(Vector2 position, Rect worldBounds, float scale,

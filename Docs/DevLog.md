@@ -953,3 +953,22 @@ Goal: stop the player appearing to hover above the floor. The physics body was a
 - Screenshots (game view + camera render) show the feet on the floor. Console clean; all 42 frames and the three clips verified; save backed up and restored byte-for-byte; the temporary playtest runner was removed before committing.
 
 **Limitations:** verified with keyboard state events rather than a hands-on gamepad pass; run flight frames intentionally lift the feet, so a mid-cycle frame can show air under both feet; the frame's transparent bottom padding now extends below the floor (visual only).
+
+### Pause menu map: Forgotten Bench markers (2026-11-23)
+
+Goal: finish the map increment from the audit's recommended order - rooms as authored rects, fog-of-war from `discoveredRooms`, player marker and bench markers.
+
+**Data - `Core/RoomCatalog.cs`**
+
+- New `Bench` entry (the room that reveals it, a display name and a world position) and a `Benches` array per region. Positions mirror the Forgotten Bench transforms in each scene.
+- Sunken Medina: Plaza (12, 3.35; revealed by `medina_start`) and Street (29, 4.35; `medina_street`). The city-wall and upper-medina benches sit beyond the four charted chambers, so they stay off this chart until those rooms get triggers and catalog entries.
+- Silent Palace: Palace Entry (9, 3.35; `palace_entry_hall`) and Silent Hall (57, 9.35; `palace_upper_hall`).
+
+**Page - `UI/MapPanel.cs`**
+
+- `Rebuild` now draws a 10x6 ivory seat bar with an ink outline for every bench whose room has been discovered. The player's gold diamond is created last, so it stays on top.
+- No scene or prefab changes: the page already builds its children at runtime from `RoomCatalog` + `SaveManager`.
+
+**Compile:** the open editor recompiled Assembly-CSharp / Assembly-CSharp-Editor after the changes with zero `error CS` (forced synchronous recompile at 01:10).
+
+**Not yet verified in play mode:** the editor's MCP relay disconnected before the map could be opened. Expected on the 4/4 Medina save: two ivory bars - one in the gap between the Medina Gate and Sunken Street plates (Plaza), one at the foot of the Rooftop Walk (Street) - plus the gold player diamond. On a Palace save with Entry Hall + Upper Hall charted: one bar in each plate. Recheck the page and the focus/Back flow next session.
