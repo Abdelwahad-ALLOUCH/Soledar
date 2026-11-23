@@ -971,7 +971,7 @@ Goal: finish the map increment from the audit's recommended order - rooms as aut
 
 **Compile:** the open editor recompiled Assembly-CSharp / Assembly-CSharp-Editor after the changes with zero `error CS` (forced synchronous recompile at 01:10).
 
-**Not yet verified in play mode:** the editor's MCP relay disconnected before the map could be opened. Expected on the 4/4 Medina save: two ivory bars - one in the gap between the Medina Gate and Sunken Street plates (Plaza), one at the foot of the Rooftop Walk (Street) - plus the gold player diamond. On a Palace save with Entry Hall + Upper Hall charted: one bar in each plate. Recheck the page and the focus/Back flow next session.
+**Not yet verified in play mode:** the editor's MCP relay disconnected before the map could be opened. Expected on the 4/4 Medina save: two ivory bars - one in the gap between the Medina Gate and Sunken Street plates (Plaza), one at the foot of the Rooftop Walk (Street) - plus the gold player diamond. On a Palace save with Entry Hall + Upper Hall charted: one bar in each plate. Recheck the page and the focus/Back flow next session. (The later NPC-marker section records the play-mode probe that also verified these bars.)
 
 ### Pause menu map: charted NPC markers (2026-11-23)
 
@@ -989,4 +989,4 @@ Goal: complete the agreed marker set for the charted region - benches plus NPCs 
 
 **Compile:** the open editor rebuilt Assembly-CSharp with zero `error CS` at 01:35.
 
-**Not yet verified in play mode:** the MCP relay is still disconnected. Expected on the 4/4 Medina save: two ivory bars plus two gold NPC squares - one just right of the Medina Gate plate (Old Cartographer), one inside Sunken Street (Silent Merchant). Palace with Entry Hall + Upper Hall charted: an ivory bar and gold square in the Entry Hall plate, plus an ivory bar in the Upper Hall plate.
+**Verified in play mode (SunkenMedina, save with all four Medina rooms charted):** because the MCP relay is still down, a temporary `[InitializeOnLoad]` probe - the same play-mode harness used for the grounding test - opened the pause map at 01:41 and logged every generated node. The map rebuilt with 9 children: 4 room cells, 2 bench bars, 2 NPC squares and the player diamond. Bench bars are 10x6 with an `#EFE4CE` fill; NPC squares are 7x7 with `#E4C27A`; the player is the 11x11 gold diamond rotated 45 degrees; every marker has the ink outline. Positions match the scene transforms: Plaza bench and Old Cartographer in the corridor between Medina Gate and Sunken Street, Street bench between Sunken Street and Rooftop Walk, Silent Merchant inside Sunken Street. The footer reads "Medina Gate - every chamber charted" and the captured screenshot matches the layout. The probe was removed, the user save is byte-identical to its backup, and the editor recompiled with zero `error CS`.
