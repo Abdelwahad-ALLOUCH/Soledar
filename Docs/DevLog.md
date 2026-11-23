@@ -972,3 +972,21 @@ Goal: finish the map increment from the audit's recommended order - rooms as aut
 **Compile:** the open editor recompiled Assembly-CSharp / Assembly-CSharp-Editor after the changes with zero `error CS` (forced synchronous recompile at 01:10).
 
 **Not yet verified in play mode:** the editor's MCP relay disconnected before the map could be opened. Expected on the 4/4 Medina save: two ivory bars - one in the gap between the Medina Gate and Sunken Street plates (Plaza), one at the foot of the Rooftop Walk (Street) - plus the gold player diamond. On a Palace save with Entry Hall + Upper Hall charted: one bar in each plate. Recheck the page and the focus/Back flow next session.
+
+### Pause menu map: charted NPC markers (2026-11-23)
+
+Goal: complete the agreed marker set for the charted region - benches plus NPCs - without revealing collectibles or off-chart bosses.
+
+**Data - `Core/RoomCatalog.cs`**
+
+- Replaced the bench-only `Bench` / `Benches` with `LandmarkKind { Bench, Npc }`, a `Landmark` entry (kind, revealing room, display name and world position) and a `Landmarks` array per region. The existing bench entries are unchanged.
+- Charted NPCs: Old Cartographer (9, 3.6; `medina_start`), Silent Merchant (20, 1.5; `medina_street`) and Lantern Keeper (16.5, 3.6; `palace_entry_hall`). Aisha (x119) and the city-wall/upper-medina benches sit beyond the four charted Medina chambers, so they stay off this chart.
+
+**Page - `UI/MapPanel.cs`**
+
+- `Rebuild` now walks `region.Landmarks`: benches keep the 10x6 ivory seat bar, NPCs draw as a 7x7 gold square with an ink outline, and the player's gold diamond is still created last so it stays on top. Both marker kinds are revealed only when their room is discovered.
+- Collectible and boss markers remain deferred: collectibles would spoil exploration, and the only boss (Gatekeeper) is outside the charted region.
+
+**Compile:** the open editor rebuilt Assembly-CSharp with zero `error CS` at 01:35.
+
+**Not yet verified in play mode:** the MCP relay is still disconnected. Expected on the 4/4 Medina save: two ivory bars plus two gold NPC squares - one just right of the Medina Gate plate (Old Cartographer), one inside Sunken Street (Silent Merchant). Palace with Entry Hall + Upper Hall charted: an ivory bar and gold square in the Entry Hall plate, plus an ivory bar in the Upper Hall plate.

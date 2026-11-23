@@ -7,9 +7,9 @@ using UnityEngine;
 /// the map entirely — the footer count ("n of m chambers charted") tells the
 /// player the chart is incomplete without revealing where the missing rooms are.
 ///
-/// Bench markers are authored with the room that reveals them; their positions
-/// mirror the Forgotten Bench transforms in each scene. Add a region here when a
-/// new scene gets room triggers, then run
+/// Landmarks (Forgotten Benches and NPCs) are authored with the room that
+/// reveals them; their positions mirror the scene transforms. Add a region here
+/// when a new scene gets room triggers, then run
 /// 'Tools > Soledar > Apply HUD Design (active scene)' so the pause overlay has
 /// a Map page.
 /// </summary>
@@ -22,9 +22,16 @@ public static class RoomCatalog
         public Rect Bounds;
     }
 
-    /// <summary>A Forgotten Bench drawn on the chart once its room is charted.</summary>
-    public class Bench
+    public enum LandmarkKind
     {
+        Bench,
+        Npc,
+    }
+
+    /// <summary>A bench or NPC drawn on the chart once its room is charted.</summary>
+    public class Landmark
+    {
+        public LandmarkKind Kind;
         public string RoomId;
         public string Name;
         public Vector2 Position;
@@ -35,7 +42,7 @@ public static class RoomCatalog
         public string SceneName;
         public string DisplayName;
         public Room[] Rooms;
-        public Bench[] Benches;
+        public Landmark[] Landmarks;
     }
 
     private static readonly Region sunkenMedina = new Region
@@ -50,13 +57,15 @@ public static class RoomCatalog
             new Room { Id = "medina_rooftops", Name = "Rooftop Walk",  Bounds = Rect.MinMaxRect(30f,  4f, 46f, 16f) },
             new Room { Id = "broken_riad",     Name = "Broken Riad",   Bounds = Rect.MinMaxRect(50f,  0f, 64f, 10f) },
         },
-        // Scene benches inside the four charted chambers. The city-wall and
-        // upper-medina benches sit beyond the charted region, so they stay off
-        // this map until those rooms join the catalog.
-        Benches = new[]
+        // Scene landmarks inside the four charted chambers. The city-wall and
+        // upper-medina benches plus Aisha (x119) sit beyond the charted region,
+        // so they stay off this map until those rooms join the catalog.
+        Landmarks = new[]
         {
-            new Bench { RoomId = "medina_start",  Name = "Forgotten Bench (Plaza)",  Position = new Vector2(12f, 3.35f) },
-            new Bench { RoomId = "medina_street", Name = "Forgotten Bench (Street)", Position = new Vector2(29f, 4.35f) },
+            new Landmark { Kind = LandmarkKind.Bench, RoomId = "medina_start",  Name = "Forgotten Bench (Plaza)",  Position = new Vector2(12f, 3.35f) },
+            new Landmark { Kind = LandmarkKind.Bench, RoomId = "medina_street", Name = "Forgotten Bench (Street)", Position = new Vector2(29f, 4.35f) },
+            new Landmark { Kind = LandmarkKind.Npc,   RoomId = "medina_start",  Name = "Old Cartographer",         Position = new Vector2(9f, 3.6f) },
+            new Landmark { Kind = LandmarkKind.Npc,   RoomId = "medina_street", Name = "Silent Merchant",          Position = new Vector2(20f, 1.5f) },
         },
     };
 
@@ -71,10 +80,11 @@ public static class RoomCatalog
             new Room { Id = "palace_gallery",     Name = "Gallery",    Bounds = Rect.MinMaxRect(23f, 0f, 39f, 12f) },
             new Room { Id = "palace_upper_hall",  Name = "Upper Hall", Bounds = Rect.MinMaxRect(39f, 9f, 73f, 21f) },
         },
-        Benches = new[]
+        Landmarks = new[]
         {
-            new Bench { RoomId = "palace_entry_hall", Name = "Forgotten Bench (Palace Entry)", Position = new Vector2(9f, 3.35f) },
-            new Bench { RoomId = "palace_upper_hall", Name = "Forgotten Bench (Silent Hall)",  Position = new Vector2(57f, 9.35f) },
+            new Landmark { Kind = LandmarkKind.Bench, RoomId = "palace_entry_hall", Name = "Forgotten Bench (Palace Entry)", Position = new Vector2(9f, 3.35f) },
+            new Landmark { Kind = LandmarkKind.Bench, RoomId = "palace_upper_hall", Name = "Forgotten Bench (Silent Hall)",  Position = new Vector2(57f, 9.35f) },
+            new Landmark { Kind = LandmarkKind.Npc,   RoomId = "palace_entry_hall", Name = "Lantern Keeper",                 Position = new Vector2(16.5f, 3.6f) },
         },
     };
 
