@@ -36,6 +36,9 @@ public class PlayerAttack : MonoBehaviour
     public int fallbackDamage = 1;
     public float fallbackRange = 0.5f;
 
+    private int damageBonus;
+    public int DamageBonus { get { return damageBonus; } }
+
     [Header("Wiring")]
     public Transform attackPoint;
     public LayerMask enemyLayer;
@@ -141,7 +144,7 @@ public class PlayerAttack : MonoBehaviour
     /// </summary>
     private void PerformDownStrike(AttackComboData.AttackStep step)
     {
-        int damage = step != null ? step.damage : fallbackDamage;
+        int damage = (step != null ? step.damage : fallbackDamage) + damageBonus;
         Vector2 origin = (Vector2)transform.position + Vector2.down * (downAttackRange * 0.6f);
         bool connected = false;
         int enemiesStruck = 0;
@@ -182,7 +185,7 @@ public class PlayerAttack : MonoBehaviour
     {
         AttackComboData.AttackStep step = ResolveStep();
 
-        int damage = step != null ? step.damage : fallbackDamage;
+        int damage = (step != null ? step.damage : fallbackDamage) + damageBonus;
         float range = step != null ? step.range : fallbackRange;
 
         /* -------- direction: forward / up / down -------- */
@@ -250,6 +253,12 @@ public class PlayerAttack : MonoBehaviour
     {
         currentStep = 0;
         comboWindowTimer = 0f;
+    }
+
+    /// <summary>Silent Blade and other live attack modifiers; 0 = base damage.</summary>
+    public void SetDamageBonus(int bonus)
+    {
+        damageBonus = Mathf.Max(0, bonus);
     }
 
     void OnDrawGizmosSelected()

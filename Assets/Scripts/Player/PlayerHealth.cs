@@ -31,6 +31,10 @@ public class PlayerHealth : MonoBehaviour
     [SerializeField] private Color hurtFlashColor = new Color(1f, 0.35f, 0.35f, 1f);
     [SerializeField] private float hurtFlashDuration = 0.15f;
 
+    // Charm modifiers are live values, not part of the saved health value.
+    private int bonusMaxHealth;
+    private int damageReduction;
+
     /// <summary>(currentHealth, maxHealth). Raised on damage and on respawn reset.</summary>
     public event Action<int, int> OnHealthChanged;
 
@@ -41,10 +45,12 @@ public class PlayerHealth : MonoBehaviour
     public event Action OnDied;
 
     public int CurrentHealth { get; private set; }
-    public int MaxHealth { get { return maxHealth; } }
+    public int MaxHealth { get { return maxHealth + bonusMaxHealth; } }
+    public int BonusMaxHealth { get { return bonusMaxHealth; } }
+    public int DamageReduction { get { return damageReduction; } }
 
     /// <summary>True when at least one mask is missing and healing is meaningful.</summary>
-    public bool CanHeal { get { return !IsDead && CurrentHealth < maxHealth; } }
+    public bool CanHeal { get { return !IsDead && CurrentHealth < MaxHealth; } }
     public bool IsInvincible { get; private set; }
     public bool IsStunned { get; private set; }
     public bool IsDead { get; private set; }
@@ -70,7 +76,7 @@ public class PlayerHealth : MonoBehaviour
             spriteBaseColorCached = true;
         }
 
-        CurrentHealth = maxHealth;
+        CurrentHealth = MaxHealth;
         IsDead = false;
     }
 
@@ -113,7 +119,10 @@ public class PlayerHealth : MonoBehaviour
     {
         if (IsDead || IsInvincible || damage <= 0) return;
 
-        CurrentHealth = Mathf.Max(0, CurrentHealth - damage);
+        // Atlas Stone subtracts a point from every hit; a fully reduced hit
+        // still grants knockback and invincibility frames but costs no mask.
+        int appliedDamage = Mathf.Max(0, damage - damageReduction);
+        CurrentHealth = Mathf.Max(0, CurrentHealth - appliedDamage);
 
         // HARD reset velocity so the knockback impulse is clearly visible
         // (behaviour preserved from the original prototype).
@@ -132,7 +141,7 @@ public class PlayerHealth : MonoBehaviour
         }
 
         if (OnDamaged != null) OnDamaged();
-        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, maxHealth);
+        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, MaxHealth);
 
         if (CurrentHealth <= 0)
             Die();
@@ -144,7 +153,7 @@ public class PlayerHealth : MonoBehaviour
     /// </summary>
     public void ResetHealth()
     {
-        CurrentHealth = maxHealth;
+        CurrentHealth = MaxHealth;
         IsDead = false;
         IsInvincible = false;
         IsStunned = false;
@@ -155,7 +164,7 @@ public class PlayerHealth : MonoBehaviour
         if (sprite != null && spriteBaseColorCached)
             sprite.color = spriteBaseColor;
 
-        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, maxHealth);
+        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, MaxHealth);
     }
 
     /// <summary>
@@ -167,10 +176,10 @@ public class PlayerHealth : MonoBehaviour
         if (amount <= 0 || IsDead) return 0;
 
         int before = CurrentHealth;
-        CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+        CurrentHealth = Mathf.Min(MaxHealth, CurrentHealth + amount);
 
         if (CurrentHealth != before && OnHealthChanged != null)
-            OnHealthChanged(CurrentHealth, maxHealth);
+            OnHealthChanged(CurrentHealth, MaxHealth);
 
         return CurrentHealth - before;
     }
@@ -181,8 +190,26 @@ public class PlayerHealth : MonoBehaviour
     /// </summary>
     public void SetHealth(int value)
     {
-        CurrentHealth = Mathf.Clamp(value, 0, maxHealth);
-        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, maxHealth);
+        CurrentHealth = Mathf.Clamp(value, 0, MaxHealth);
+        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, MaxHealth);
+    }
+
+    /// <summary>Applies the charm health bonus; current health is clamped if the max falls.</summary>
+    public void SetMaxHealthBonus(int bonus)
+    {
+        bonus = Mathf.Max(0, bonus);
+        if (bonusMaxHealth == bonus) return;
+
+        bonusMaxHealth = bonus;
+        if (CurrentHealth > MaxHealth) CurrentHealth = MaxHealth;
+
+        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, MaxHealth);
+    }
+
+    /// <summary>Atlas Stone: flat damage reduction, never below one point per hit.</summary>
+    public void SetDamageReduction(int reduction)
+    {
+        damageReduction = Mathf.Max(0, reduction);
     }
 
     /// <summary>
@@ -205,7 +232,7 @@ public class PlayerHealth : MonoBehaviour
         if (sprite != null && spriteBaseColorCached)
             sprite.color = spriteBaseColor;
 
-        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, maxHealth);
+        if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, MaxHealth);
 
         Die();
     }

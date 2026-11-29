@@ -22,11 +22,14 @@ public class PlayerEnergy : MonoBehaviour
     [Tooltip("Energy added for each enemy an attack connects with.")]
     [SerializeField] private int energyPerHit = 9;
 
+    private float gainMultiplier = 1f;
+
     /// <summary>(current, max). Raised whenever the value changes.</summary>
     public event Action<int, int> OnEnergyChanged;
 
     public int Current { get; private set; }
     public int Max { get { return maxEnergy; } }
+    public float GainMultiplier { get { return gainMultiplier; } }
     public bool IsFull { get { return Current >= maxEnergy; } }
     public bool HasEnough(int amount) { return amount > 0 && Current >= amount; }
 
@@ -63,7 +66,8 @@ public class PlayerEnergy : MonoBehaviour
     private void HandleAttackConnected(int enemiesHit)
     {
         if (enemiesHit <= 0 || energyPerHit <= 0) return;
-        AddEnergy(energyPerHit * enemiesHit);
+        int perHit = Mathf.Max(1, Mathf.RoundToInt(energyPerHit * gainMultiplier));
+        AddEnergy(perHit * enemiesHit);
     }
 
     /// <summary>Adds energy, clamped to capacity. Silent when already full.</summary>
@@ -94,6 +98,12 @@ public class PlayerEnergy : MonoBehaviour
         if (Current == maxEnergy) return;
         Current = maxEnergy;
         RaiseChanged();
+    }
+
+    /// <summary>Moon Fragment: multiplies Echo Energy gained from hits (1 = base).</summary>
+    public void SetEnergyGainMultiplier(float multiplier)
+    {
+        gainMultiplier = Mathf.Clamp(multiplier, 0.1f, 5f);
     }
 
     private void RaiseChanged()

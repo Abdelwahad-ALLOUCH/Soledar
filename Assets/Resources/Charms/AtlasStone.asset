@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63693bda027b0344db77e9687b3b585a, type: 3}
+  m_Name: AtlasStone
+  m_EditorClassIdentifier: Assembly-CSharp::CharmDefinition
+  id: atlas_stone
+  displayName: Atlas Stone
+  description: A worn stone from the Atlas road. Each hit deals one less mask.
+  notchCost: 2
+  price: 30
+  sortOrder: 3
+  startsOwned: 0
+  effect: 3
+  magnitude: 1

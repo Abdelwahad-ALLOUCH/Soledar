@@ -28,6 +28,8 @@ public class PlayerHealing : MonoBehaviour
     [Tooltip("Masks restored per completed focus.")]
     [SerializeField] private int masksRestored = 1;
 
+    private float energyCostMultiplier = 1f;
+
     /// <summary>0..1 focus progress, raised every frame while focusing.</summary>
     public event Action<float> FocusProgress;
 
@@ -35,7 +37,12 @@ public class PlayerHealing : MonoBehaviour
     public event Action<int> Healed;
 
     public bool IsFocusing { get; private set; }
-    public int EnergyCost { get { return energyCost; } }
+
+    /// <summary>Live cost after Lantern's Memory and any future cost modifiers.</summary>
+    public int EnergyCost
+    {
+        get { return Mathf.Max(1, Mathf.RoundToInt(energyCost * energyCostMultiplier)); }
+    }
 
     private PlayerHealth health;
     private PlayerEnergy energy;
@@ -83,7 +90,7 @@ public class PlayerHealing : MonoBehaviour
             return;
         }
 
-        bool wantsFocus = input.HealHeld && health.CanHeal && energy.HasEnough(energyCost);
+        bool wantsFocus = input.HealHeld && health.CanHeal && energy.HasEnough(EnergyCost);
 
         if (!wantsFocus)
         {
@@ -124,8 +131,8 @@ public class PlayerHealing : MonoBehaviour
             return;
         }
 
-        energy.TrySpend(energyCost);
-        Debug.Log($"[PlayerHealing] Lantern focus complete — restored {healed} mask(s) for {energyCost} Echo Energy.", this);
+        energy.TrySpend(EnergyCost);
+        Debug.Log($"[PlayerHealing] Lantern focus complete — restored {healed} mask(s) for {EnergyCost} Echo Energy.", this);
 
         if (Healed != null) Healed(healed);
         Cancel();
@@ -134,6 +141,12 @@ public class PlayerHealing : MonoBehaviour
     private void HandleDied()
     {
         Cancel();
+    }
+
+    /// <summary>Lantern's Memory: multiplies the Echo Energy cost (1 = base).</summary>
+    public void SetEnergyCostMultiplier(float multiplier)
+    {
+        energyCostMultiplier = Mathf.Clamp(multiplier, 0.1f, 2f);
     }
 
     private void Cancel()

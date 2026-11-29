@@ -1028,3 +1028,38 @@ The pause menu now has the blueprint's options page: master/music/SFX volume, fu
 **Limitations:** fullscreen is intentionally skipped in the editor, so the standalone window mode has not been exercised in a build. Music and SFX are persisted only; no audio sources exist yet. The screen-shake toggle, state and prefs were verified and the guard is in `CameraShake.Shake`, but no actual impulse suppression was observed in this pass. Slider/toggle changes were driven through their UI callbacks rather than synthetic keyboard/gamepad hardware input; focus and navigation were read from the EventSystem.
 
 *Next: the audio pass is blocked on source clips (Assets/Audio has no audio files); proceed with the charm/inventory/shop surface.*
+
+### Charms, relics and the inventory page (2026-11-29)
+
+Goal: the audit's "charms / inventory" increment — a real item surface with meaningful trade-offs, plus a way to actually obtain the relics.
+
+**Data**
+
+- `Core/CharmDefinition.cs`: a `ScriptableObject` per relic — stable `id`, display name, one-line description, notch cost, price, sort order, `startsOwned` and one effect (`CharmEffectType` + `magnitude`).
+- `Assets/Resources/Charms/` holds the seven relics: Zellige Heart (+2 max masks, 2 notches, base-owned), Desert Wind (+15% move speed), Lantern's Memory (-25% focus cost), Atlas Stone (1 damage reduction, 2 notches), Silent Blade (+1 Khoumya damage), Souk Coin (+25% dirham pickups), Moon Fragment (+50% Echo Energy from hits).
+- `Core/CharmCatalog.cs`: loads the folder, orders by `sortOrder`, and owns the three-notch budget (`CanEquip` / `GetFreeNotches`). No gameplay numbers live in code.
+- Save v4 adds `ownedCharms` / `equippedCharms`; older saves migrate with empty arrays, so base-owned relics need no save entry.
+
+**Effects**
+
+- `Player/PlayerCharmEffects.cs` (execution order -100, so the max-health bonus exists before `SaveApplier` restores a saved value) recomputes every modifier from the equipped set and pushes it into the live components on `SaveManager.CharmLoadoutChanged`: `PlayerHealth.SetMaxHealthBonus` / `SetDamageReduction`, `PlayerMovement.SetMoveSpeedMultiplier`, `PlayerAttack.SetDamageBonus`, `PlayerHealing.SetEnergyCostMultiplier`, `PlayerEnergy.SetEnergyGainMultiplier`.
+- Currency uses the same refresh: `AncientDirhamPickup` multiplies the amount by `PlayerCharmEffects.CurrencyMultiplier`.
+
+**UI**
+
+- `UI/InventoryPanel.cs`: the pause menu's fourth page. Rows are generated from the catalog (`CharmCatalog.GetOwned`), sorted by catalog order, each showing name, description, notch cost or EQUIPPED; clicking toggles the relic, writes the save and refreshes the stats while paused. A `NOTCHES n / 3` counter turns gold when the budget is full, a status line reports the result, and focus/Back follow the same rules as the other pages.
+- `PauseMenu` gains an Inventory button between Map and Settings; `SoledarUIPolish` builds the page, the notch label, the content root, the status line and Back idempotently and rewires the up/down chain in both regions.
+
+**Acquisition**
+
+- `World/CharmPickup.cs`: a bobbing, spinning gold diamond (the same placeholder square the rest of the game uses) that grants a relic on walk-over, logs the find and destroys itself; it also removes itself on load when the save says the relic is already owned.
+- Six pickups are placed by `Tools > Soledar > Setup Charm Inventory` (also `Place Charm Pickups (active scene)`): Desert Wind at x 6 (plaza), Lantern's Memory at x 33 (elevated street), Souk Coin at x 90 (city-wall plateau) in the Medina; Silent Blade at x 12 (entry hall), Atlas Stone at x 41 and Moon Fragment at x 61 (upper hall) in the Palace. Placement reads the `GroundTiles` tilemap directly and hangs each relic 0.9 units above the first surface below the authored floor, so it does not depend on stale edit-mode composite colliders.
+
+**Verified in play mode (SunkenMedina, clean save; temporary in-scene harness, removed afterwards; 25/25 checks):**
+
+- Fresh run: only Zellige Heart owned; the Desert Wind pickup spawns; walking into it (real `OnTriggerEnter2D`) grants the relic, destroys it and writes `ownedCharms: ["desert_wind"]` to the save; the other two Medina relics stay in the scene.
+- Pause → Inventory: two rows, `NOTCHES 0 / 3`; clicking Desert Wind equips it and `PlayerMovement.MoveSpeedMultiplier` becomes 1.15; clicking again unequips and returns to 1.0; Back closes the page, the pause clock holds at 0 and Resume restores `timeScale` 1.
+- Effect coverage through the save API: Zellige Heart max masks 7, Atlas Stone reduction 1, Silent Blade +1 damage, Lantern's Memory focus cost 25, Moon Fragment energy x1.5, Souk Coin currency x1.25; loadout cleared afterwards.
+- Compile clean, console clean; user save restored (its two charm arrays were test-polluted by the earlier aborted probe and are now empty).
+
+**Limitations:** relic pickups were triggered by invoking the collider callback with the player's collider rather than walking with the keyboard; gamepad untested; the shop side (spending dirhams on relics) is not built — `price` is authored for it, but every relic is currently a free exploration pickup; the inventory page was checked at the editor's game view through generated state, not with a hands-on mouse pass; no relic art beyond the gold diamond.

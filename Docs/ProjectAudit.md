@@ -33,8 +33,9 @@ Ordered by what blocks the 15–30 minute vertical slice, not by ambition.
 1. ~~No Echo Energy and no healing.~~ Done 2026-11-22: energy, focus healing, bench refill and HUD meter.
    Still open: Lantern upgrades (heal count, focus speed) once there is an inventory.
 2. **No map.** `discoveredRooms` is persisted but nothing draws rooms, player position or markers.
-3. **No inventory / charms / relics.** Dirhams exist and the merchant sells one ability; there is no
-   item surface, no slots, no charm effects.
+3. ~~**No inventory / charms / relics.**~~ Done 2026-11-29: seven relic assets, three-notch loadout,
+   live effects, a pause Inventory page and six world pickups. Still open: a shop that sells relics
+   for dirhams (prices are authored, nothing charges them) and relic art beyond the placeholder diamond.
 4. **No settings.** No volumes, resolution, fullscreen, screen-shake toggle, remapping.
 5. **No audio.** No AudioSources, mixer, music or SFX anywhere in the project (`AssetRegister` notes this).
 6. **Pause menu is four actions.** Blueprint asks for Inventory / Map / Abilities / Quests / Settings.
@@ -59,7 +60,8 @@ Each is small enough to finish and verify in one pass, and each unblocks the nex
 3. **Settings: audio/video basics** — master/music/SFX volume, fullscreen, screen-shake toggle,
    persisted in `SaveManager`.
 4. **Audio pass** — music per region and combat/movement SFX once licensed or original assets exist.
-5. **Charms/inventory** — item definitions, slots, effects, merchant UI.
+5. ~~**Charms/inventory**~~ Done 2026-11-29 (see DevLog): definitions, slots, effects, inventory page,
+   world pickups. Remaining: merchant shop UI that sells relics.
 
 ## 4. Technical notes for whoever continues
 

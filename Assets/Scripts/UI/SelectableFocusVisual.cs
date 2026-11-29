@@ -47,6 +47,19 @@ public class SelectableFocusVisual : MonoBehaviour, ISelectHandler, IDeselectHan
         Apply();
     }
 
+    /// <summary>
+    /// Runtime setup for generated rows that do not go through the editor HUD
+    /// tool (the generated Abilities/Settings/inventory rows).
+    /// </summary>
+    public void Configure(GameObject bar, Text targetLabel, Color idleLabel, Color focusLabel)
+    {
+        focusBar = bar;
+        label = targetLabel;
+        labelIdleColor = idleLabel;
+        labelFocusColor = focusLabel;
+        Apply();
+    }
+
     void Awake()
     {
         selectable = GetComponent<Selectable>();

@@ -114,6 +114,7 @@ GameObject:
   - component: {fileID: 1723975279371473004}
   - component: {fileID: 6516996590245256388}
   - component: {fileID: 1757007073772466801}
+  - component: {fileID: 934877343040421179}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -203,7 +204,7 @@ BoxCollider2D:
   m_Offset: {x: 0, y: 0}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0.5, y: 0}
+    pivot: {x: 0.5, y: 0.276}
     oldSize: {x: 1.355, y: 2.5012207}
     newSize: {x: 1.7, y: 2.1}
     adaptiveTilingThreshold: 0.5
@@ -233,6 +234,7 @@ MonoBehaviour:
   wallSlideSpeed: 2
   wallJumpForce: {x: 8, y: 12}
   wallJumpLockTime: 0.2
+  wallCoyoteTime: 0.1
   dashSpeed: 16
   dashDuration: 0.2
   dashCooldown: 0.5
@@ -438,3 +440,15 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &934877343040421179
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9042334615511009448}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7439a468c2932f446bb97dc2aadb379c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCharmEffects

@@ -521,15 +521,20 @@ public static class SoledarUIPolish
             new Vector2(0f, -24f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button map = StylePauseButton(panel, "MapButton", "Map",
             new Vector2(0f, -88f), new Vector2(320f, 48f), PauseTone.Secondary);
-        Button settings = StylePauseButton(panel, "SettingsButton", "Settings",
+        Button inventory = StylePauseButton(panel, "InventoryButton", "Inventory",
             new Vector2(0f, -152f), new Vector2(320f, 48f), PauseTone.Secondary);
-        Button mainMenu = StylePauseButton(panel, "MainMenuButton", "Main Menu",
+        Button settings = StylePauseButton(panel, "SettingsButton", "Settings",
             new Vector2(0f, -216f), new Vector2(320f, 48f), PauseTone.Secondary);
+        Button mainMenu = StylePauseButton(panel, "MainMenuButton", "Main Menu",
+            new Vector2(0f, -280f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button quit = StylePauseButton(panel, "QuitButton", "Quit",
-            new Vector2(0f, -280f), new Vector2(320f, 48f), PauseTone.Quiet);
+            new Vector2(0f, -344f), new Vector2(320f, 48f), PauseTone.Quiet);
 
-        // Keep reading order (Resume, Abilities, Map, Settings, Main Menu, Quit)
-        // even when a button was created later in the scene's life.
+        // Keep reading order (Resume, Abilities, Map, Inventory, Settings, Main
+        // Menu, Quit) even when a button was created later in the scene's life.
+        if (inventory != null && settings != null
+            && inventory.transform.GetSiblingIndex() > settings.transform.GetSiblingIndex())
+            inventory.transform.SetSiblingIndex(settings.transform.GetSiblingIndex());
         if (settings != null && mainMenu != null
             && settings.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
             settings.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
@@ -549,13 +554,15 @@ public static class SoledarUIPolish
         // One vertical chain, so up/down always moves exactly one step.
         SetNavigation(resume, null, abilities);
         SetNavigation(abilities, resume, map);
-        SetNavigation(map, abilities, settings);
-        SetNavigation(settings, map, mainMenu);
+        SetNavigation(map, abilities, inventory);
+        SetNavigation(inventory, map, settings);
+        SetNavigation(settings, inventory, mainMenu);
         SetNavigation(mainMenu, settings, quit);
         SetNavigation(quit, mainMenu, null);
 
         AbilitiesPanel abilitiesPanel = EnsureAbilitiesPanel(panel);
         MapPanel mapPanel = EnsureMapPanel(panel);
+        InventoryPanel inventoryPanel = EnsureInventoryPanel(panel);
         SettingsPanel settingsPanel = EnsureSettingsPanel(panel);
 
         PauseMenu pause = canvas.GetComponent<PauseMenu>();
@@ -567,6 +574,8 @@ public static class SoledarUIPolish
             SetObject(serialized, "abilitiesPanel", abilitiesPanel);
             SetObject(serialized, "mapButton", map);
             SetObject(serialized, "mapPanel", mapPanel);
+            SetObject(serialized, "inventoryButton", inventory);
+            SetObject(serialized, "inventoryPanel", inventoryPanel);
             SetObject(serialized, "settingsButton", settings);
             SetObject(serialized, "settingsPanel", settingsPanel);
             SetObject(serialized, "mainMenuButton", mainMenu);
@@ -849,6 +858,116 @@ public static class SoledarUIPolish
         if (page.activeSelf)
         {
             Undo.RecordObject(page, "Hide MapPanel");
+            page.SetActive(false);
+        }
+
+        return panelComponent;
+    }
+
+    /// <summary>
+    /// Builds/refreshes the relic inventory page inside the pause overlay. The
+    /// page is a full-screen ink cover with a runtime-filled relic list and the
+    /// three-notch counter; InventoryPanel owns all row content.
+    /// </summary>
+    private static InventoryPanel EnsureInventoryPanel(Transform pausePanel)
+    {
+        Transform existing = FindDeep(pausePanel, "InventoryPanel");
+        GameObject page;
+
+        if (existing == null)
+        {
+            page = new GameObject("InventoryPanel", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(InventoryPanel));
+            Undo.RegisterCreatedObjectUndo(page, "Create InventoryPanel");
+            page.transform.SetParent(pausePanel, false);
+        }
+        else
+        {
+            page = existing.gameObject;
+            if (page.GetComponent<InventoryPanel>() == null)
+                Undo.AddComponent<InventoryPanel>(page);
+        }
+
+        page.transform.SetAsLastSibling(); // draw over the pause actions
+
+        RectTransform pageRect = (RectTransform)page.transform;
+        pageRect.anchorMin = Vector2.zero;
+        pageRect.anchorMax = Vector2.one;
+        pageRect.offsetMin = Vector2.zero;
+        pageRect.offsetMax = Vector2.zero;
+
+        Image background = page.GetComponent<Image>();
+        if (background == null) background = page.AddComponent<Image>();
+        background.color = SoledarUITheme.Ink;
+        background.raycastTarget = true;
+
+        Transform titleT = EnsurePageText(page.transform, "InventoryTitle",
+            "INVENTORY", SoledarUITheme.TitleSize, SoledarUITheme.Gold, FontStyle.Bold);
+        PlaceTopCentre((RectTransform)titleT, -68f, new Vector2(720f, 52f));
+
+        Transform notchT = EnsurePageText(page.transform, "InventoryNotches",
+            "NOTCHES  0 / 3", SoledarUITheme.HeadingSize, SoledarUITheme.Ivory, FontStyle.Bold);
+        PlaceTopCentre((RectTransform)notchT, -132f, new Vector2(720f, 32f));
+
+        Transform contentT = FindDeep(page.transform, "InventoryContent");
+        if (contentT == null)
+        {
+            GameObject contentGO = new GameObject("InventoryContent", typeof(RectTransform),
+                typeof(VerticalLayoutGroup));
+            Undo.RegisterCreatedObjectUndo(contentGO, "Create InventoryContent");
+            contentGO.transform.SetParent(page.transform, false);
+            contentT = contentGO.transform;
+        }
+
+        RectTransform contentRect = (RectTransform)contentT;
+        PlaceTopCentre(contentRect, -178f, new Vector2(820f, 540f));
+
+        VerticalLayoutGroup contentLayout = contentT.GetComponent<VerticalLayoutGroup>();
+        if (contentLayout == null) contentLayout = contentT.gameObject.AddComponent<VerticalLayoutGroup>();
+        contentLayout.spacing = 8f;
+        contentLayout.padding = new RectOffset(0, 0, 0, 0);
+        contentLayout.childAlignment = TextAnchor.UpperCenter;
+        contentLayout.childControlWidth = true;
+        contentLayout.childControlHeight = true;
+        contentLayout.childForceExpandWidth = true;
+        contentLayout.childForceExpandHeight = false;
+
+        Transform statusT = EnsurePageText(page.transform, "InventoryStatus",
+            "Choose relics for the road.", SoledarUITheme.BodySize, SoledarUITheme.Muted,
+            FontStyle.Normal);
+        RectTransform statusRect = (RectTransform)statusT;
+        statusRect.anchorMin = new Vector2(0.5f, 0f);
+        statusRect.anchorMax = new Vector2(0.5f, 0f);
+        statusRect.pivot = new Vector2(0.5f, 0f);
+        statusRect.anchoredPosition = new Vector2(0f, 126f);
+        statusRect.sizeDelta = new Vector2(820f, 30f);
+
+        Button back = StylePauseButton(page.transform, "InventoryBackButton", "Back",
+            Vector2.zero, new Vector2(320f, 48f), PauseTone.Secondary);
+        RectTransform backRect = (RectTransform)back.transform;
+        backRect.anchorMin = new Vector2(0.5f, 0f);
+        backRect.anchorMax = new Vector2(0.5f, 0f);
+        backRect.pivot = new Vector2(0.5f, 0f);
+        backRect.anchoredPosition = new Vector2(0f, 64f);
+
+        // InventoryPanel assigns the chain when it builds rows. Start with None
+        // so the covered pause actions are never reachable.
+        Navigation navigation = back.navigation;
+        navigation.mode = Navigation.Mode.None;
+        back.navigation = navigation;
+
+        InventoryPanel panelComponent = page.GetComponent<InventoryPanel>();
+        SerializedObject pageSerialized = new SerializedObject(panelComponent);
+        SetObject(pageSerialized, "contentRoot", contentRect);
+        SetObject(pageSerialized, "notchText", notchT.GetComponent<Text>());
+        SetObject(pageSerialized, "statusText", statusT.GetComponent<Text>());
+        SetObject(pageSerialized, "backButton", back);
+        pageSerialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(panelComponent);
+
+        if (page.activeSelf)
+        {
+            Undo.RecordObject(page, "Hide InventoryPanel");
             page.SetActive(false);
         }
 

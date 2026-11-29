@@ -13,8 +13,14 @@ public class AncientDirhamPickup : MonoBehaviour
         if (other.GetComponentInParent<PlayerHealth>() == null) return;
         SaveManager save = SaveManager.EnsureInstance();
         if (save.IsItemCollected(itemId)) return;
+
+        PlayerCharmEffects charms = other.GetComponentInParent<PlayerCharmEffects>();
+        int collected = charms != null
+            ? Mathf.Max(1, Mathf.RoundToInt(amount * charms.CurrencyMultiplier))
+            : amount;
+
         save.MarkItemCollected(itemId);
-        save.AddDirhams(amount, itemId);
+        save.AddDirhams(collected, itemId);
         Destroy(gameObject);
     }
 }

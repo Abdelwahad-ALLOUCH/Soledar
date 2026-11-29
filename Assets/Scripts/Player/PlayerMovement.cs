@@ -23,6 +23,9 @@ public class PlayerMovement : MonoBehaviour
     /* ===================== MOVEMENT ===================== */
     [Header("Movement")]
     public float moveSpeed = 6f;
+    private float moveSpeedMultiplier = 1f;
+
+    public float MoveSpeedMultiplier { get { return moveSpeedMultiplier; } }
 
     /* ===================== JUMP ===================== */
     [Header("Jump")]
@@ -182,10 +185,16 @@ public class PlayerMovement : MonoBehaviour
         {
             float moveInput = MovementLocked ? 0f : input.MoveInput.x;
             rb.linearVelocity = new Vector2(
-                moveInput * moveSpeed,
+                moveInput * moveSpeed * moveSpeedMultiplier,
                 rb.linearVelocity.y
             );
         }
+    }
+
+    /// <summary>Desert Wind and other live speed modifiers; 1 = base movement.</summary>
+    public void SetMoveSpeedMultiplier(float multiplier)
+    {
+        moveSpeedMultiplier = Mathf.Clamp(multiplier, 0.1f, 5f);
     }
 
     /* ===================== JUMP ===================== */

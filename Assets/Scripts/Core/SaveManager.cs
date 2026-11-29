@@ -32,6 +32,12 @@ public class SaveManager : MonoBehaviour
     /// <summary>Raised with the new total whenever the dirham balance changes (HUD).</summary>
     public static event Action<int> DirhamsChanged;
 
+    /// <summary>Raised when an owned or equipped charm changes (live player effects).</summary>
+    public static event Action CharmLoadoutChanged;
+
+    /// <summary>Save schema version; version 3 saves upgrade in memory on load.</summary>
+    public const int CurrentVersion = 4;
+
     private static string SavePath
     {
         get { return Path.Combine(Application.persistentDataPath, "soledar_save.json"); }
@@ -40,7 +46,7 @@ public class SaveManager : MonoBehaviour
     [Serializable]
     private class SaveData
     {
-        public int version = 3;
+        public int version = CurrentVersion;
         public float playerX;
         public float playerY;
         public int health = 5;
@@ -51,6 +57,8 @@ public class SaveManager : MonoBehaviour
         public string[] defeatedBosses = new string[0];
         public string[] discoveredRooms = new string[0];
         public string[] collectedItems = new string[0];
+        public string[] ownedCharms = new string[0];
+        public string[] equippedCharms = new string[0];
         public int ancientDirhams;
         public string currentScene = "";
         public string spawnPointId = "";
@@ -95,6 +103,23 @@ public class SaveManager : MonoBehaviour
     public bool IsRoomDiscovered(string roomId) { return Array.IndexOf(data.discoveredRooms, roomId) >= 0; }
     public bool IsItemCollected(string itemId) { return Array.IndexOf(data.collectedItems, itemId) >= 0; }
     public int AncientDirhams { get { return data.ancientDirhams; } }
+
+    /// <summary>True when the charm was bought or found and recorded in the save.</summary>
+    public bool IsCharmOwned(string charmId)
+    {
+        return Array.IndexOf(data.ownedCharms, charmId) >= 0;
+    }
+
+    public bool IsCharmEquipped(string charmId)
+    {
+        return Array.IndexOf(data.equippedCharms, charmId) >= 0;
+    }
+
+    /// <summary>Copy of the equipped ids, for read-only UI/debug inspection.</summary>
+    public string[] GetEquippedCharmIds()
+    {
+        return (string[])data.equippedCharms.Clone();
+    }
 
     /// <summary>Health recorded in the save (read by SceneFlow on arrival).</summary>
     public int SavedHealth { get { return data.health; } }
@@ -169,6 +194,57 @@ public class SaveManager : MonoBehaviour
         data.ancientDirhams -= amount;
         SaveGame($"{amount} dirhams: {reason}");
         RaiseDirhamsChanged();
+        return true;
+    }
+
+    /* ---------------- charm inventory ---------------- */
+
+    /// <summary>Records a newly acquired charm and raises the live-effect refresh.</summary>
+    public void MarkCharmOwned(string charmId)
+    {
+        if (string.IsNullOrEmpty(charmId)) return;
+
+        CharmDefinition definition = CharmCatalog.Get(charmId);
+        if (definition != null && definition.startsOwned) return;
+        if (IsCharmOwned(charmId)) return;
+
+        data.ownedCharms = Append(data.ownedCharms, charmId);
+        SaveGame($"charm '{charmId}' acquired");
+        RaiseCharmLoadoutChanged();
+    }
+
+    /// <summary>
+    /// Equips an owned charm if its notches fit. Returns false when the charm is
+    /// unknown, not owned, or the three notches are already committed.
+    /// </summary>
+    public bool EquipCharm(string charmId)
+    {
+        CharmDefinition charm = CharmCatalog.Get(charmId);
+        if (charm == null)
+        {
+            Debug.LogWarning($"[SaveManager] Cannot equip unknown charm '{charmId}'.", this);
+            return false;
+        }
+
+        if (!CharmCatalog.IsOwned(this, charm)) return false;
+        if (IsCharmEquipped(charmId)) return true;
+
+        int cost = Mathf.Max(1, charm.notchCost);
+        if (CharmCatalog.GetFreeNotches(this) < cost) return false;
+
+        data.equippedCharms = Append(data.equippedCharms, charmId);
+        SaveGame($"charm '{charmId}' equipped");
+        RaiseCharmLoadoutChanged();
+        return true;
+    }
+
+    public bool UnequipCharm(string charmId)
+    {
+        if (string.IsNullOrEmpty(charmId) || !IsCharmEquipped(charmId)) return false;
+
+        data.equippedCharms = Remove(data.equippedCharms, charmId);
+        SaveGame($"charm '{charmId}' unequipped");
+        RaiseCharmLoadoutChanged();
         return true;
     }
 
@@ -267,6 +343,7 @@ public class SaveManager : MonoBehaviour
         }
 
         RaiseDirhamsChanged();
+        RaiseCharmLoadoutChanged();
     }
 
     /* ---------------- internals ---------------- */
@@ -290,15 +367,24 @@ public class SaveManager : MonoBehaviour
                 loaded.unlockedAbilities ??= new string[0];
                 loaded.defeatedBosses ??= new string[0];
                 loaded.discoveredRooms ??= new string[0];
+                loaded.collectedItems ??= new string[0];
+                loaded.ownedCharms ??= new string[0];
+                loaded.equippedCharms ??= new string[0];
                 loaded.currentScene ??= "";
                 loaded.spawnPointId ??= "";
                 loaded.health = Mathf.Max(1, loaded.health);
                 loaded.maxHealth = Mathf.Max(1, loaded.maxHealth);
+
+                int loadedVersion = loaded.version;
+                loaded.version = CurrentVersion;
                 data = loaded;
                 HasSave = true;
+
                 Debug.Log($"[SaveManager] Save loaded: health {data.health}/{data.maxHealth}, " +
                           $"{data.collectedKeys.Length} key(s), {data.openedDoors.Length} door(s), " +
-                          $"{data.unlockedAbilities.Length} ability/ies, scene '{data.currentScene}'.", this);
+                          $"{data.unlockedAbilities.Length} ability/ies, " +
+                          $"{data.ownedCharms.Length} charm(s), scene '{data.currentScene}'" +
+                          (loadedVersion < CurrentVersion ? $" (upgraded v{loadedVersion} → v{CurrentVersion})" : "") + ".", this);
             }
         }
         catch (Exception e)
@@ -314,6 +400,11 @@ public class SaveManager : MonoBehaviour
     private void RaiseDirhamsChanged()
     {
         if (DirhamsChanged != null) DirhamsChanged(data.ancientDirhams);
+    }
+
+    private void RaiseCharmLoadoutChanged()
+    {
+        if (CharmLoadoutChanged != null) CharmLoadoutChanged();
     }
 
     private void WriteFile()
@@ -335,6 +426,17 @@ public class SaveManager : MonoBehaviour
         string[] result = new string[array.Length + 1];
         Array.Copy(array, result, array.Length);
         result[array.Length] = value;
+        return result;
+    }
+
+    private static string[] Remove(string[] array, string value)
+    {
+        int found = Array.IndexOf(array, value);
+        if (found < 0) return array;
+
+        string[] result = new string[array.Length - 1];
+        Array.Copy(array, 0, result, 0, found);
+        Array.Copy(array, found + 1, result, found, array.Length - found - 1);
         return result;
     }
 }

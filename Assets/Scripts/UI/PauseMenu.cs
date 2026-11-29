@@ -21,6 +21,8 @@ using UnityEngine.UI;
 ///   - abilitiesPanel: "PausePanel/AbilitiesPanel" (AbilitiesPanel)
 ///   - mapButton:      "PausePanel/MapButton" (opens the region map page)
 ///   - mapPanel:       "PausePanel/MapPanel" (MapPanel)
+///   - inventoryButton:"PausePanel/InventoryButton" (opens the relic inventory)
+///   - inventoryPanel: "PausePanel/InventoryPanel" (InventoryPanel)
 ///   - settingsButton: "PausePanel/SettingsButton" (opens the options page)
 ///   - settingsPanel:  "PausePanel/SettingsPanel" (SettingsPanel)
 ///   - mainMenuButton: "PausePanel/MainMenuButton" (returns to the title screen)
@@ -36,6 +38,8 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private AbilitiesPanel abilitiesPanel;
     [SerializeField] private Button mapButton;
     [SerializeField] private MapPanel mapPanel;
+    [SerializeField] private Button inventoryButton;
+    [SerializeField] private InventoryPanel inventoryPanel;
     [SerializeField] private Button settingsButton;
     [SerializeField] private SettingsPanel settingsPanel;
     [SerializeField] private Button mainMenuButton;
@@ -74,6 +78,12 @@ public class PauseMenu : MonoBehaviour
         if (mapPanel != null)
             mapPanel.Closed += RestoreMapFocus;
 
+        if (inventoryButton != null)
+            inventoryButton.onClick.AddListener(OpenInventory);
+
+        if (inventoryPanel != null)
+            inventoryPanel.Closed += RestoreInventoryFocus;
+
         if (settingsButton != null)
             settingsButton.onClick.AddListener(OpenSettings);
 
@@ -110,6 +120,7 @@ public class PauseMenu : MonoBehaviour
         // previous session.
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
+        if (inventoryPanel != null) inventoryPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
 
         IsPaused = true;
@@ -130,6 +141,7 @@ public class PauseMenu : MonoBehaviour
 
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
+        if (inventoryPanel != null) inventoryPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
 
         IsPaused = false;
@@ -159,6 +171,7 @@ public class PauseMenu : MonoBehaviour
 
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
+        if (inventoryPanel != null) inventoryPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
 
         IsPaused = false;
@@ -205,6 +218,18 @@ public class PauseMenu : MonoBehaviour
         mapPanel.Open();
     }
 
+    /// <summary>Shows the relic inventory on top of the pause overlay.</summary>
+    public void OpenInventory()
+    {
+        if (inventoryPanel == null)
+        {
+            Debug.LogWarning("[PauseMenu] No InventoryPanel wired — the page cannot open.", this);
+            return;
+        }
+
+        inventoryPanel.Open();
+    }
+
     /// <summary>Shows the options page on top of the pause overlay.</summary>
     public void OpenSettings()
     {
@@ -229,6 +254,13 @@ public class PauseMenu : MonoBehaviour
     {
         if (EventSystem.current != null && mapButton != null)
             EventSystem.current.SetSelectedGameObject(mapButton.gameObject);
+    }
+
+    /// <summary>Returns focus to Inventory after its page closes.</summary>
+    private void RestoreInventoryFocus()
+    {
+        if (EventSystem.current != null && inventoryButton != null)
+            EventSystem.current.SetSelectedGameObject(inventoryButton.gameObject);
     }
 
     /// <summary>Returns focus to Settings after its page closes.</summary>
