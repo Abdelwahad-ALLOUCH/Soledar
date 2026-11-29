@@ -26,6 +26,7 @@ public class CameraShake : MonoBehaviour
     public void Shake(float force)
     {
         if (source == null || force <= 0f) return;
+        if (!GameSettings.ScreenShakeEnabled) return;
         source.GenerateImpulse(new Vector3(0f, force * 0.6f, force));
     }
 }

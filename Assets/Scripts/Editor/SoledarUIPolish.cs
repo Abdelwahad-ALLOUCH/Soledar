@@ -521,13 +521,18 @@ public static class SoledarUIPolish
             new Vector2(0f, -24f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button map = StylePauseButton(panel, "MapButton", "Map",
             new Vector2(0f, -88f), new Vector2(320f, 48f), PauseTone.Secondary);
-        Button mainMenu = StylePauseButton(panel, "MainMenuButton", "Main Menu",
+        Button settings = StylePauseButton(panel, "SettingsButton", "Settings",
             new Vector2(0f, -152f), new Vector2(320f, 48f), PauseTone.Secondary);
+        Button mainMenu = StylePauseButton(panel, "MainMenuButton", "Main Menu",
+            new Vector2(0f, -216f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button quit = StylePauseButton(panel, "QuitButton", "Quit",
-            new Vector2(0f, -216f), new Vector2(320f, 48f), PauseTone.Quiet);
+            new Vector2(0f, -280f), new Vector2(320f, 48f), PauseTone.Quiet);
 
-        // Keep reading order (Resume, Abilities, Map, Main Menu, Quit) even when
-        // a button was created later in the scene's life.
+        // Keep reading order (Resume, Abilities, Map, Settings, Main Menu, Quit)
+        // even when a button was created later in the scene's life.
+        if (settings != null && mainMenu != null
+            && settings.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
+            settings.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
         if (abilities != null && mainMenu != null
             && abilities.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
             abilities.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
@@ -544,12 +549,14 @@ public static class SoledarUIPolish
         // One vertical chain, so up/down always moves exactly one step.
         SetNavigation(resume, null, abilities);
         SetNavigation(abilities, resume, map);
-        SetNavigation(map, abilities, mainMenu);
-        SetNavigation(mainMenu, map, quit);
+        SetNavigation(map, abilities, settings);
+        SetNavigation(settings, map, mainMenu);
+        SetNavigation(mainMenu, settings, quit);
         SetNavigation(quit, mainMenu, null);
 
         AbilitiesPanel abilitiesPanel = EnsureAbilitiesPanel(panel);
         MapPanel mapPanel = EnsureMapPanel(panel);
+        SettingsPanel settingsPanel = EnsureSettingsPanel(panel);
 
         PauseMenu pause = canvas.GetComponent<PauseMenu>();
         if (pause != null)
@@ -560,6 +567,8 @@ public static class SoledarUIPolish
             SetObject(serialized, "abilitiesPanel", abilitiesPanel);
             SetObject(serialized, "mapButton", map);
             SetObject(serialized, "mapPanel", mapPanel);
+            SetObject(serialized, "settingsButton", settings);
+            SetObject(serialized, "settingsPanel", settingsPanel);
             SetObject(serialized, "mainMenuButton", mainMenu);
             SerializedProperty scene = serialized.FindProperty("mainMenuScene");
             if (scene != null) scene.stringValue = "MainMenu";
@@ -840,6 +849,102 @@ public static class SoledarUIPolish
         if (page.activeSelf)
         {
             Undo.RecordObject(page, "Hide MapPanel");
+            page.SetActive(false);
+        }
+
+        return panelComponent;
+    }
+
+    /// <summary>
+    /// Builds/refreshes the options page inside the pause overlay. The page is a
+    /// full-screen ink cover with a title, a runtime-filled content column and a
+    /// Back button; SettingsPanel builds the rows so values always match the
+    /// stored options.
+    /// </summary>
+    private static SettingsPanel EnsureSettingsPanel(Transform pausePanel)
+    {
+        Transform existing = FindDeep(pausePanel, "SettingsPanel");
+        GameObject page;
+
+        if (existing == null)
+        {
+            page = new GameObject("SettingsPanel", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(SettingsPanel));
+            Undo.RegisterCreatedObjectUndo(page, "Create SettingsPanel");
+            page.transform.SetParent(pausePanel, false);
+        }
+        else
+        {
+            page = existing.gameObject;
+            if (page.GetComponent<SettingsPanel>() == null)
+                Undo.AddComponent<SettingsPanel>(page);
+        }
+
+        page.transform.SetAsLastSibling(); // draw over the pause actions
+
+        RectTransform pageRect = (RectTransform)page.transform;
+        pageRect.anchorMin = Vector2.zero;
+        pageRect.anchorMax = Vector2.one;
+        pageRect.offsetMin = Vector2.zero;
+        pageRect.offsetMax = Vector2.zero;
+
+        Image background = page.GetComponent<Image>();
+        if (background == null) background = page.AddComponent<Image>();
+        background.color = SoledarUITheme.Ink;
+        background.raycastTarget = true; // swallow clicks meant for the actions behind
+
+        Transform titleT = EnsurePageText(page.transform, "SettingsTitle",
+            "SETTINGS", SoledarUITheme.TitleSize, SoledarUITheme.Gold, FontStyle.Bold);
+        PlaceTopCentre((RectTransform)titleT, -68f, new Vector2(720f, 52f));
+
+        Transform contentT = FindDeep(page.transform, "SettingsContent");
+        if (contentT == null)
+        {
+            GameObject contentGO = new GameObject("SettingsContent", typeof(RectTransform),
+                typeof(VerticalLayoutGroup));
+            Undo.RegisterCreatedObjectUndo(contentGO, "Create SettingsContent");
+            contentGO.transform.SetParent(page.transform, false);
+            contentT = contentGO.transform;
+        }
+
+        RectTransform contentRect = (RectTransform)contentT;
+        PlaceTopCentre(contentRect, -150f, new Vector2(820f, 620f));
+
+        VerticalLayoutGroup contentLayout = contentT.GetComponent<VerticalLayoutGroup>();
+        if (contentLayout == null) contentLayout = contentT.gameObject.AddComponent<VerticalLayoutGroup>();
+        contentLayout.spacing = 10f;
+        contentLayout.padding = new RectOffset(0, 0, 0, 0);
+        contentLayout.childAlignment = TextAnchor.UpperCenter;
+        contentLayout.childControlWidth = true;
+        contentLayout.childControlHeight = true;
+        contentLayout.childForceExpandWidth = true;
+        contentLayout.childForceExpandHeight = false;
+
+        Button back = StylePauseButton(page.transform, "SettingsBackButton", "Back",
+            Vector2.zero, new Vector2(320f, 48f), PauseTone.Secondary);
+
+        RectTransform backRect = (RectTransform)back.transform;
+        backRect.anchorMin = new Vector2(0.5f, 0f);
+        backRect.anchorMax = new Vector2(0.5f, 0f);
+        backRect.pivot = new Vector2(0.5f, 0f);
+        backRect.anchoredPosition = new Vector2(0f, 64f);
+
+        // SettingsPanel assigns the explicit up/down chain when it builds rows;
+        // start with None so the hidden pause actions are never reachable.
+        Navigation navigation = back.navigation;
+        navigation.mode = Navigation.Mode.None;
+        back.navigation = navigation;
+
+        SettingsPanel panelComponent = page.GetComponent<SettingsPanel>();
+        SerializedObject pageSerialized = new SerializedObject(panelComponent);
+        SetObject(pageSerialized, "contentRoot", contentRect);
+        SetObject(pageSerialized, "backButton", back);
+        pageSerialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(panelComponent);
+
+        if (page.activeSelf)
+        {
+            Undo.RecordObject(page, "Hide SettingsPanel");
             page.SetActive(false);
         }
 

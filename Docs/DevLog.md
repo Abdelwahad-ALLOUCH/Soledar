@@ -990,3 +990,41 @@ Goal: complete the agreed marker set for the charted region - benches plus NPCs 
 **Compile:** the open editor rebuilt Assembly-CSharp with zero `error CS` at 01:35.
 
 **Verified in play mode (SunkenMedina, save with all four Medina rooms charted):** because the MCP relay is still down, a temporary `[InitializeOnLoad]` probe - the same play-mode harness used for the grounding test - opened the pause map at 01:41 and logged every generated node. The map rebuilt with 9 children: 4 room cells, 2 bench bars, 2 NPC squares and the player diamond. Bench bars are 10x6 with an `#EFE4CE` fill; NPC squares are 7x7 with `#E4C27A`; the player is the 11x11 gold diamond rotated 45 degrees; every marker has the ink outline. Positions match the scene transforms: Plaza bench and Old Cartographer in the corridor between Medina Gate and Sunken Street, Street bench between Sunken Street and Rooftop Walk, Silent Merchant inside Sunken Street. The footer reads "Medina Gate - every chamber charted" and the captured screenshot matches the layout. The probe was removed, the user save is byte-identical to its backup, and the editor recompiled with zero `error CS`.
+
+### Pause menu: Settings page (2026-11-29)
+
+The pause menu now has the blueprint's options page: master/music/SFX volume, fullscreen and a screen-shake toggle. Settings are deliberately stored outside the run save so New Game - which deletes `soledar_save.json` - cannot wipe them.
+
+**Data - `Core/GameSettings.cs` (new)**
+
+- PlayerPrefs-backed values and defaults:
+  - `soledar.audio.master` (0.8)
+  - `soledar.audio.music` (0.7)
+  - `soledar.audio.sfx` (0.8)
+  - `soledar.feedback.screenShake` (on)
+  - `soledar.display.fullscreen` (off)
+- A `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]` hook loads the values before the first scene and applies the live ones. Master drives `AudioListener.volume`; music and SFX are stored for the audio pass (there are no audio sources yet); fullscreen is skipped in the editor so it cannot resize the Game view, and applied from the stored value in a standalone build.
+- `CameraShake.Shake` returns before generating an impulse when the screen-shake option is off.
+
+**Page - `UI/SettingsPanel.cs` (new)**
+
+- Full-screen page inside `PausePanel`; only the title, content root and Back button are authored. Rows are rebuilt from `GameSettings` on every open: `AUDIO` (three sliders in 5% steps with numeric labels), `DISPLAY & FEEDBACK` (Fullscreen / Screen Shake On-Off buttons), then "Changes are saved immediately."
+- Focus starts on Master Volume. Up/down walks the controls and Back; left/right adjusts a slider (UGUI's `Slider.OnMove` because no left/right neighbours are set); Submit flips a toggle. Back closes the page and hands focus back to the pause menu's Settings button.
+- `UI/PauseMenu.cs`: new `settingsButton` / `settingsPanel` wiring, open handler, focus restore, and close-on-pause/resume/return-to-main-menu.
+
+**Layout / tooling - `Scripts/Editor/SoledarUIPolish.cs`**
+
+- Adds the Settings button and page idempotently. Pause stack: Resume (0, 44), Abilities (0, -24), Map (0, -88), Settings (0, -152), Main Menu (0, -216), Quit (0, -280), with one explicit up/down chain.
+- Applied and saved both `SunkenMedina` and `SilentPalace`. Serialized checks: both pages are inactive by default, `contentRoot` / `backButton` are wired, and both `PauseMenu` instances reference their Settings button and page. The scene diff contains only the new page/button, the expected pause-button moves and navigation edits; the `DirhamCount` HUD object is still present and referenced (its YAML block simply moved).
+
+**Verified in play mode (SunkenMedina, two fresh sessions; temporary probe removed; 97/97 checks, zero failures):**
+
+- Pass 1: 8 rows in catalog order; title SETTINGS; focus starts on Master; the full navigation chain; pause buttons at -152 / -216 / -280 and Map -> Settings -> Main Menu. Set Master 40%, Music 50%, SFX 30%, Screen Shake Off, Fullscreen On through the actual sliders/buttons. `GameSettings` matched every value, `AudioListener.volume` became 0.4, all five PlayerPrefs keys matched, labels read 40 / 50 / 30 / On / Off, Back closed the page and returned focus to Settings, and reopening rebuilt 8 rows with the new values (focus back on Master).
+- Pass 2 (fresh play session): loaded Master 0.4 / Music 0.5 / SFX 0.3 / shake Off / fullscreen On from PlayerPrefs; the rebuilt page showed 40 / 50 / 30% and On / Off; Resume closed the page, unpaused and cleared focus.
+- The probe restored the original PlayerPrefs (the key did not exist before the test, so it is absent again). The user save is byte-identical to its backup: SHA-256 `3DE55E2FAE4764B9929A7411085427B661101C01BDECC9D042B73EF6A32018B1`.
+- Captures: 3x game-view screenshots show the page, section rules, gold focus handle, slider fills, toggle states and Back in both sessions.
+- Console clean; editor left on SunkenMedina in edit mode.
+
+**Limitations:** fullscreen is intentionally skipped in the editor, so the standalone window mode has not been exercised in a build. Music and SFX are persisted only; no audio sources exist yet. The screen-shake toggle, state and prefs were verified and the guard is in `CameraShake.Shake`, but no actual impulse suppression was observed in this pass. Slider/toggle changes were driven through their UI callbacks rather than synthetic keyboard/gamepad hardware input; focus and navigation were read from the EventSystem.
+
+*Next: the audio pass is blocked on source clips (Assets/Audio has no audio files); proceed with the charm/inventory/shop surface.*
