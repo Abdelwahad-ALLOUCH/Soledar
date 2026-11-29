@@ -23,6 +23,7 @@ using UnityEngine.UI;
 ///   - mapPanel:       "PausePanel/MapPanel" (MapPanel)
 ///   - inventoryButton:"PausePanel/InventoryButton" (opens the relic inventory)
 ///   - inventoryPanel: "PausePanel/InventoryPanel" (InventoryPanel)
+///   - shopPanel:      "PausePanel/ShopPanel" (relic shop, opened by a CharmVendor)
 ///   - settingsButton: "PausePanel/SettingsButton" (opens the options page)
 ///   - settingsPanel:  "PausePanel/SettingsPanel" (SettingsPanel)
 ///   - mainMenuButton: "PausePanel/MainMenuButton" (returns to the title screen)
@@ -40,6 +41,7 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private MapPanel mapPanel;
     [SerializeField] private Button inventoryButton;
     [SerializeField] private InventoryPanel inventoryPanel;
+    [SerializeField] private CharmShopPanel shopPanel;
     [SerializeField] private Button settingsButton;
     [SerializeField] private SettingsPanel settingsPanel;
     [SerializeField] private Button mainMenuButton;
@@ -84,6 +86,9 @@ public class PauseMenu : MonoBehaviour
         if (inventoryPanel != null)
             inventoryPanel.Closed += RestoreInventoryFocus;
 
+        if (shopPanel != null)
+            shopPanel.Closed += HandleShopClosed;
+
         if (settingsButton != null)
             settingsButton.onClick.AddListener(OpenSettings);
 
@@ -122,6 +127,7 @@ public class PauseMenu : MonoBehaviour
         if (mapPanel != null) mapPanel.Close();
         if (inventoryPanel != null) inventoryPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
+        if (shopPanel != null) shopPanel.Close();
 
         IsPaused = true;
         previousTimeScale = Time.timeScale;
@@ -139,12 +145,16 @@ public class PauseMenu : MonoBehaviour
     {
         if (!IsPaused) return;
 
+        // Clear the flag first: closing a page raises its Closed event, and the
+        // shop's handler would otherwise call back into Resume.
+        IsPaused = false;
+
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
         if (inventoryPanel != null) inventoryPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
+        if (shopPanel != null) shopPanel.Close();
 
-        IsPaused = false;
         Time.timeScale = previousTimeScale > 0f ? previousTimeScale : 1f;
 
         if (panel != null) panel.SetActive(false);
@@ -169,12 +179,15 @@ public class PauseMenu : MonoBehaviour
             return;
         }
 
+        // Mark unpaused before closing pages: a page's Closed event must not
+        // try to resume a run that is already leaving for the title screen.
+        IsPaused = false;
+
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
         if (inventoryPanel != null) inventoryPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
-
-        IsPaused = false;
+        if (shopPanel != null) shopPanel.Close();
 
         if (panel != null) panel.SetActive(false);
 
@@ -228,6 +241,29 @@ public class PauseMenu : MonoBehaviour
         }
 
         inventoryPanel.Open();
+    }
+
+    /// <summary>
+    /// Opens the relic shop from a merchant. A shop needs the same freeze as
+    /// the pause menu, so it pauses first and then shows its page; Back closes
+    /// the page and resumes play.
+    /// </summary>
+    public void OpenShop()
+    {
+        if (shopPanel == null)
+        {
+            Debug.LogWarning("[PauseMenu] No CharmShopPanel wired — the shop cannot open.", this);
+            return;
+        }
+
+        if (!IsPaused) Pause();
+        shopPanel.Open();
+    }
+
+    /// <summary>Shop Back → leave the pause overlay and return to the world.</summary>
+    private void HandleShopClosed()
+    {
+        if (IsPaused) Resume();
     }
 
     /// <summary>Shows the options page on top of the pause overlay.</summary>

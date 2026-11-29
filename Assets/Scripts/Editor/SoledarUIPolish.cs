@@ -564,6 +564,7 @@ public static class SoledarUIPolish
         MapPanel mapPanel = EnsureMapPanel(panel);
         InventoryPanel inventoryPanel = EnsureInventoryPanel(panel);
         SettingsPanel settingsPanel = EnsureSettingsPanel(panel);
+        CharmShopPanel shopPanel = EnsureShopPanel(panel);
 
         PauseMenu pause = canvas.GetComponent<PauseMenu>();
         if (pause != null)
@@ -578,6 +579,7 @@ public static class SoledarUIPolish
             SetObject(serialized, "inventoryPanel", inventoryPanel);
             SetObject(serialized, "settingsButton", settings);
             SetObject(serialized, "settingsPanel", settingsPanel);
+            SetObject(serialized, "shopPanel", shopPanel);
             SetObject(serialized, "mainMenuButton", mainMenu);
             SerializedProperty scene = serialized.FindProperty("mainMenuScene");
             if (scene != null) scene.stringValue = "MainMenu";
@@ -968,6 +970,116 @@ public static class SoledarUIPolish
         if (page.activeSelf)
         {
             Undo.RecordObject(page, "Hide InventoryPanel");
+            page.SetActive(false);
+        }
+
+        return panelComponent;
+    }
+
+    /// <summary>
+    /// Builds/refreshes the relic shop page inside the pause overlay. The page
+    /// is a full-screen ink cover with a title, the dirham balance, a
+    /// runtime-filled stock list and a Back button; CharmShopPanel owns rows.
+    /// </summary>
+    private static CharmShopPanel EnsureShopPanel(Transform pausePanel)
+    {
+        Transform existing = FindDeep(pausePanel, "ShopPanel");
+        GameObject page;
+
+        if (existing == null)
+        {
+            page = new GameObject("ShopPanel", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(CharmShopPanel));
+            Undo.RegisterCreatedObjectUndo(page, "Create ShopPanel");
+            page.transform.SetParent(pausePanel, false);
+        }
+        else
+        {
+            page = existing.gameObject;
+            if (page.GetComponent<CharmShopPanel>() == null)
+                Undo.AddComponent<CharmShopPanel>(page);
+        }
+
+        page.transform.SetAsLastSibling(); // draw over the pause actions
+
+        RectTransform pageRect = (RectTransform)page.transform;
+        pageRect.anchorMin = Vector2.zero;
+        pageRect.anchorMax = Vector2.one;
+        pageRect.offsetMin = Vector2.zero;
+        pageRect.offsetMax = Vector2.zero;
+
+        Image background = page.GetComponent<Image>();
+        if (background == null) background = page.AddComponent<Image>();
+        background.color = SoledarUITheme.Ink;
+        background.raycastTarget = true;
+
+        Transform titleT = EnsurePageText(page.transform, "ShopTitle",
+            "RELICS", SoledarUITheme.TitleSize, SoledarUITheme.Gold, FontStyle.Bold);
+        PlaceTopCentre((RectTransform)titleT, -68f, new Vector2(720f, 52f));
+
+        Transform balanceT = EnsurePageText(page.transform, "ShopBalance",
+            "DIRHAMS  0", SoledarUITheme.HeadingSize, SoledarUITheme.Ivory, FontStyle.Bold);
+        PlaceTopCentre((RectTransform)balanceT, -132f, new Vector2(720f, 32f));
+
+        Transform contentT = FindDeep(page.transform, "ShopContent");
+        if (contentT == null)
+        {
+            GameObject contentGO = new GameObject("ShopContent", typeof(RectTransform),
+                typeof(VerticalLayoutGroup));
+            Undo.RegisterCreatedObjectUndo(contentGO, "Create ShopContent");
+            contentGO.transform.SetParent(page.transform, false);
+            contentT = contentGO.transform;
+        }
+
+        RectTransform contentRect = (RectTransform)contentT;
+        PlaceTopCentre(contentRect, -178f, new Vector2(820f, 540f));
+
+        VerticalLayoutGroup contentLayout = contentT.GetComponent<VerticalLayoutGroup>();
+        if (contentLayout == null) contentLayout = contentT.gameObject.AddComponent<VerticalLayoutGroup>();
+        contentLayout.spacing = 8f;
+        contentLayout.padding = new RectOffset(0, 0, 0, 0);
+        contentLayout.childAlignment = TextAnchor.UpperCenter;
+        contentLayout.childControlWidth = true;
+        contentLayout.childControlHeight = true;
+        contentLayout.childForceExpandWidth = true;
+        contentLayout.childForceExpandHeight = false;
+
+        Transform statusT = EnsurePageText(page.transform, "ShopStatus",
+            "The peddler unwraps the good pieces.", SoledarUITheme.BodySize,
+            SoledarUITheme.Muted, FontStyle.Normal);
+        RectTransform statusRect = (RectTransform)statusT;
+        statusRect.anchorMin = new Vector2(0.5f, 0f);
+        statusRect.anchorMax = new Vector2(0.5f, 0f);
+        statusRect.pivot = new Vector2(0.5f, 0f);
+        statusRect.anchoredPosition = new Vector2(0f, 126f);
+        statusRect.sizeDelta = new Vector2(820f, 30f);
+
+        Button back = StylePauseButton(page.transform, "ShopBackButton", "Back",
+            Vector2.zero, new Vector2(320f, 48f), PauseTone.Secondary);
+        RectTransform backRect = (RectTransform)back.transform;
+        backRect.anchorMin = new Vector2(0.5f, 0f);
+        backRect.anchorMax = new Vector2(0.5f, 0f);
+        backRect.pivot = new Vector2(0.5f, 0f);
+        backRect.anchoredPosition = new Vector2(0f, 64f);
+
+        // CharmShopPanel assigns the chain when it builds rows; start with None
+        // so the covered pause actions are never reachable.
+        Navigation navigation = back.navigation;
+        navigation.mode = Navigation.Mode.None;
+        back.navigation = navigation;
+
+        CharmShopPanel panelComponent = page.GetComponent<CharmShopPanel>();
+        SerializedObject pageSerialized = new SerializedObject(panelComponent);
+        SetObject(pageSerialized, "contentRoot", contentRect);
+        SetObject(pageSerialized, "balanceText", balanceT.GetComponent<Text>());
+        SetObject(pageSerialized, "statusText", statusT.GetComponent<Text>());
+        SetObject(pageSerialized, "backButton", back);
+        pageSerialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(panelComponent);
+
+        if (page.activeSelf)
+        {
+            Undo.RecordObject(page, "Hide ShopPanel");
             page.SetActive(false);
         }
 

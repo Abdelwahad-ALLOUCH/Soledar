@@ -209,6 +209,10 @@ public static class SoledarCharmSetup
         EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
 
         int placed = PlacePickups(spots);
+
+        if (scenePath.EndsWith("SunkenMedina.unity"))
+            EnsureRelicPeddler();
+
         Debug.Log($"[CharmSetup] Placed {placed} relic pickup(s) in '{EditorSceneManager.GetActiveScene().name}'.");
 
         if (EditorSceneManager.GetActiveScene().isDirty)
@@ -304,6 +308,78 @@ public static class SoledarCharmSetup
         }
 
         return placed;
+    }
+
+    /// <summary>
+    /// Places the relic merchant in the Medina plaza. A vendor is just a trigger
+    /// on the Interactable layer with CharmVendor on it; the component resolves
+    /// the scene's PauseMenu when the player interacts.
+    /// </summary>
+    private static void EnsureRelicPeddler()
+    {
+        const string objectName = "RelicPeddler";
+        const float x = 13.5f;
+        const float floorY = 3f;
+
+        GameObject go = GameObject.Find(objectName);
+        if (go == null)
+        {
+            go = new GameObject(objectName);
+            Undo.RegisterCreatedObjectUndo(go, "Create relic peddler");
+        }
+
+        Tilemap ground = null;
+        foreach (Tilemap map in Object.FindObjectsByType<Tilemap>(FindObjectsSortMode.None))
+        {
+            if (map.name == GroundTilemapName) { ground = map; break; }
+        }
+
+        if (ground == null)
+        {
+            Debug.LogWarning("[CharmSetup] No ground tilemap — the relic peddler was not positioned.");
+            return;
+        }
+
+        int cellX = Mathf.FloorToInt(x);
+        float surfaceY = float.NaN;
+        for (int y = Mathf.CeilToInt(floorY) + 3; y >= Mathf.FloorToInt(floorY) - 6; y--)
+        {
+            if (ground.HasTile(new Vector3Int(cellX, y, 0)))
+            {
+                surfaceY = y + 1f;
+                break;
+            }
+        }
+
+        if (float.IsNaN(surfaceY))
+        {
+            Debug.LogWarning($"[CharmSetup] No ground at x={x} for the relic peddler.");
+            return;
+        }
+
+        go.transform.position = new Vector3(x, surfaceY + 0.6f, 0f);
+        go.transform.localScale = Vector3.one;
+
+        SpriteRenderer renderer = go.GetComponent<SpriteRenderer>();
+        if (renderer == null) renderer = go.AddComponent<SpriteRenderer>();
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(PlaceholderSpritePath);
+        if (sprite != null) renderer.sprite = sprite;
+        renderer.color = new Color(0.78f, 0.55f, 0.22f, 1f);
+        renderer.sortingOrder = 4;
+
+        BoxCollider2D trigger = go.GetComponent<BoxCollider2D>();
+        if (trigger == null) trigger = go.AddComponent<BoxCollider2D>();
+        trigger.isTrigger = true;
+        trigger.size = new Vector2(1.2f, 2f);
+
+        int interactableLayer = LayerMask.NameToLayer("Interactable");
+        if (interactableLayer >= 0) go.layer = interactableLayer;
+        else Debug.LogWarning("[CharmSetup] Layer 'Interactable' is missing — the peddler cannot be talked to.");
+
+        if (go.GetComponent<CharmVendor>() == null)
+            Undo.AddComponent<CharmVendor>(go);
+
+        Debug.Log($"[CharmSetup] Relic peddler at ({x}, {surfaceY + 1f}).");
     }
 
     private static void ApplyHudToGameplayScenes()

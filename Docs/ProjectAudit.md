@@ -34,8 +34,8 @@ Ordered by what blocks the 15–30 minute vertical slice, not by ambition.
    Still open: Lantern upgrades (heal count, focus speed) once there is an inventory.
 2. **No map.** `discoveredRooms` is persisted but nothing draws rooms, player position or markers.
 3. ~~**No inventory / charms / relics.**~~ Done 2026-11-29: seven relic assets, three-notch loadout,
-   live effects, a pause Inventory page and six world pickups. Still open: a shop that sells relics
-   for dirhams (prices are authored, nothing charges them) and relic art beyond the placeholder diamond.
+   live effects, a pause Inventory page, six world pickups and the Relic Peddler shop (dirham prices
+   are charged, purchases persist). Still open: relic art beyond the placeholder shapes and vendor dialogue.
 4. **No settings.** No volumes, resolution, fullscreen, screen-shake toggle, remapping.
 5. **No audio.** No AudioSources, mixer, music or SFX anywhere in the project (`AssetRegister` notes this).
 6. **Pause menu is four actions.** Blueprint asks for Inventory / Map / Abilities / Quests / Settings.
@@ -61,7 +61,7 @@ Each is small enough to finish and verify in one pass, and each unblocks the nex
    persisted in `SaveManager`.
 4. **Audio pass** — music per region and combat/movement SFX once licensed or original assets exist.
 5. ~~**Charms/inventory**~~ Done 2026-11-29 (see DevLog): definitions, slots, effects, inventory page,
-   world pickups. Remaining: merchant shop UI that sells relics.
+   world pickups and a dirham-priced relic shop.
 
 ## 4. Technical notes for whoever continues
 

@@ -1063,3 +1063,32 @@ Goal: the audit's "charms / inventory" increment — a real item surface with me
 - Compile clean, console clean; user save restored (its two charm arrays were test-polluted by the earlier aborted probe and are now empty).
 
 **Limitations:** relic pickups were triggered by invoking the collider callback with the player's collider rather than walking with the keyboard; gamepad untested; the shop side (spending dirhams on relics) is not built — `price` is authored for it, but every relic is currently a free exploration pickup; the inventory page was checked at the editor's game view through generated state, not with a hands-on mouse pass; no relic art beyond the gold diamond.
+
+### Relic shop: the peddler (2026-11-29)
+
+Goal: the other half of the relic feature — dirhams had almost no sink, and every relic was free.
+
+**Shop page — `UI/CharmShopPanel.cs`**
+
+- A sibling of the other pause pages, so it reuses the pause overlay's ink cover, focus rules and `Time.timeScale = 0` freeze. Rows are generated from `CharmCatalog.All` minus owned/base-owned relics, so a bought relic leaves the table immediately.
+- Each row: name, description, notch cost, and price on the right — gold when affordable, dim plus "(short)" when not. Header reads `DIRHAMS  <balance>`; a status line reports purchases and refusals ("Not enough dirhams — Desert Wind costs 20."), and Back is the last focus stop.
+- Buying goes through `SaveManager.TrySpendDirhams(price, name)` and then `MarkCharmOwned`, which raises `CharmLoadoutChanged`; the relic is owned but not equipped, so the player still chooses notches in Inventory. Purchases auto-save via `MarkCharmOwned`.
+
+**Vendor — `World/CharmVendor.cs`**
+
+- An `IInteractable` trigger on the Interactable layer: prompt "Browse the peddler's relics", and `Interact` resolves the scene's `PauseMenu` and calls the new `OpenShop()`. No new freeze logic — the pause menu pauses first, then shows the page.
+- `PauseMenu.OpenShop()` / `HandleShopClosed()`: shop Back resumes play directly (not back to the button list), and `Resume()` clears `IsPaused` before closing pages so a page's `Closed` event cannot re-enter it. `ReturnToMainMenu()` likewise unpauses before closing pages.
+
+**Placement**
+
+- `Tools > Soledar > Setup Charm Inventory` also places `RelicPeddler` in the Medina plaza at x 13.5, snapped to the tilemap surface (y 3.6), amber placeholder square, 1.2x2 trigger. It is idempotent — the object is reused, not duplicated.
+
+**Verified in play mode (SunkenMedina, temporary harness removed afterwards; 22/22 checks):**
+
+- Vendor interaction pauses the game (`timeScale 0`) and opens the shop; six unowned relics are listed; the balance line reads `DIRHAMS 75`.
+- Buying Lantern's Memory charged exactly 20 (75 → 55), granted the relic, persisted it to `ownedCharms`, left it unequipped and removed the row (6 → 5).
+- With the balance drained to 0, clicking a row reported "Not enough dirhams", granted nothing and left the balance at 0.
+- Back closed the page and resumed play (`timeScale 1`, not paused); reopening pause → Inventory listed the bought relic as the second row.
+- Both regions have exactly one ShopPanel wired into their `PauseMenu`; compile clean and no missing components; the user save was restored (empty charm arrays, 75 dirhams).
+
+**Limitations:** prices/stock were exercised through the page's click handlers, not hands-on mouse/gamepad; the peddler has no dialogue or art beyond the amber square; the editor needed an explicit `AssetDatabase.Refresh()` before the setup tool picked up source edits (worth remembering when a scene change does not appear).
