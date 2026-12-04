@@ -515,54 +515,43 @@ public static class SoledarUIPolish
             }
         }
 
+        // Eight actions now share one column. The step is 60 px instead of 64 so
+        // the stack still clears the bottom of the 473 px game view.
         Button resume = StylePauseButton(panel, "ResumeButton", "Resume",
             new Vector2(0f, 44f), new Vector2(320f, 56f), PauseTone.Primary);
         Button abilities = StylePauseButton(panel, "AbilitiesButton", "Abilities",
-            new Vector2(0f, -24f), new Vector2(320f, 48f), PauseTone.Secondary);
+            new Vector2(0f, -16f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button map = StylePauseButton(panel, "MapButton", "Map",
-            new Vector2(0f, -88f), new Vector2(320f, 48f), PauseTone.Secondary);
+            new Vector2(0f, -76f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button inventory = StylePauseButton(panel, "InventoryButton", "Inventory",
-            new Vector2(0f, -152f), new Vector2(320f, 48f), PauseTone.Secondary);
+            new Vector2(0f, -136f), new Vector2(320f, 48f), PauseTone.Secondary);
+        Button quests = StylePauseButton(panel, "QuestsButton", "Quests",
+            new Vector2(0f, -196f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button settings = StylePauseButton(panel, "SettingsButton", "Settings",
-            new Vector2(0f, -216f), new Vector2(320f, 48f), PauseTone.Secondary);
+            new Vector2(0f, -256f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button mainMenu = StylePauseButton(panel, "MainMenuButton", "Main Menu",
-            new Vector2(0f, -280f), new Vector2(320f, 48f), PauseTone.Secondary);
+            new Vector2(0f, -316f), new Vector2(320f, 48f), PauseTone.Secondary);
         Button quit = StylePauseButton(panel, "QuitButton", "Quit",
-            new Vector2(0f, -344f), new Vector2(320f, 48f), PauseTone.Quiet);
+            new Vector2(0f, -376f), new Vector2(320f, 48f), PauseTone.Quiet);
 
-        // Keep reading order (Resume, Abilities, Map, Inventory, Settings, Main
-        // Menu, Quit) even when a button was created later in the scene's life.
-        if (inventory != null && settings != null
-            && inventory.transform.GetSiblingIndex() > settings.transform.GetSiblingIndex())
-            inventory.transform.SetSiblingIndex(settings.transform.GetSiblingIndex());
-        if (settings != null && mainMenu != null
-            && settings.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
-            settings.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
-        if (abilities != null && mainMenu != null
-            && abilities.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
-            abilities.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
-        if (map != null && mainMenu != null
-            && map.transform.GetSiblingIndex() > mainMenu.transform.GetSiblingIndex())
-            map.transform.SetSiblingIndex(mainMenu.transform.GetSiblingIndex());
-        if (abilities != null && map != null
-            && abilities.transform.GetSiblingIndex() > map.transform.GetSiblingIndex())
-            abilities.transform.SetSiblingIndex(map.transform.GetSiblingIndex());
-        if (mainMenu != null && quit != null
-            && mainMenu.transform.GetSiblingIndex() > quit.transform.GetSiblingIndex())
-            mainMenu.transform.SetSiblingIndex(quit.transform.GetSiblingIndex());
+        // Keep reading order even when a button was created later in the scene's
+        // life. Starting at the first button preserves the title before it.
+        OrderSiblings(resume, abilities, map, inventory, quests, settings, mainMenu, quit);
 
         // One vertical chain, so up/down always moves exactly one step.
         SetNavigation(resume, null, abilities);
         SetNavigation(abilities, resume, map);
         SetNavigation(map, abilities, inventory);
-        SetNavigation(inventory, map, settings);
-        SetNavigation(settings, inventory, mainMenu);
+        SetNavigation(inventory, map, quests);
+        SetNavigation(quests, inventory, settings);
+        SetNavigation(settings, quests, mainMenu);
         SetNavigation(mainMenu, settings, quit);
         SetNavigation(quit, mainMenu, null);
 
         AbilitiesPanel abilitiesPanel = EnsureAbilitiesPanel(panel);
         MapPanel mapPanel = EnsureMapPanel(panel);
         InventoryPanel inventoryPanel = EnsureInventoryPanel(panel);
+        QuestsPanel questsPanel = EnsureQuestsPanel(panel);
         SettingsPanel settingsPanel = EnsureSettingsPanel(panel);
         CharmShopPanel shopPanel = EnsureShopPanel(panel);
 
@@ -577,6 +566,8 @@ public static class SoledarUIPolish
             SetObject(serialized, "mapPanel", mapPanel);
             SetObject(serialized, "inventoryButton", inventory);
             SetObject(serialized, "inventoryPanel", inventoryPanel);
+            SetObject(serialized, "questsButton", quests);
+            SetObject(serialized, "questsPanel", questsPanel);
             SetObject(serialized, "settingsButton", settings);
             SetObject(serialized, "settingsPanel", settingsPanel);
             SetObject(serialized, "shopPanel", shopPanel);
@@ -1087,6 +1078,120 @@ public static class SoledarUIPolish
     }
 
     /// <summary>
+    /// Builds/refreshes the quest log page inside the pause overlay. The page is
+    /// a full-screen ink cover with a title, a derived active/complete summary,
+    /// a runtime-filled content column and a Back button; QuestsPanel builds the
+    /// rows from the current save.
+    /// </summary>
+    private static QuestsPanel EnsureQuestsPanel(Transform pausePanel)
+    {
+        Transform existing = FindDeep(pausePanel, "QuestsPanel");
+        GameObject page;
+
+        if (existing == null)
+        {
+            page = new GameObject("QuestsPanel", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(QuestsPanel));
+            Undo.RegisterCreatedObjectUndo(page, "Create QuestsPanel");
+            page.transform.SetParent(pausePanel, false);
+        }
+        else
+        {
+            page = existing.gameObject;
+            if (page.GetComponent<QuestsPanel>() == null)
+                Undo.AddComponent<QuestsPanel>(page);
+        }
+
+        page.transform.SetAsLastSibling(); // draw over the pause actions
+
+        RectTransform pageRect = (RectTransform)page.transform;
+        pageRect.anchorMin = Vector2.zero;
+        pageRect.anchorMax = Vector2.one;
+        pageRect.offsetMin = Vector2.zero;
+        pageRect.offsetMax = Vector2.zero;
+
+        Image background = page.GetComponent<Image>();
+        if (background == null) background = page.AddComponent<Image>();
+        background.color = SoledarUITheme.Ink;
+        background.raycastTarget = true;
+
+        Transform titleT = EnsurePageText(page.transform, "QuestsTitle",
+            "QUESTS", SoledarUITheme.TitleSize, SoledarUITheme.Gold, FontStyle.Bold);
+        PlaceTopCentre((RectTransform)titleT, -68f, new Vector2(720f, 52f));
+
+        Transform summaryT = EnsurePageText(page.transform, "QuestsSummary",
+            "0 ACTIVE   ·   0 COMPLETE", SoledarUITheme.HeadingSize, SoledarUITheme.Ivory,
+            FontStyle.Normal);
+        PlaceTopCentre((RectTransform)summaryT, -132f, new Vector2(760f, 32f));
+
+        Transform contentT = FindDeep(page.transform, "QuestsContent");
+        if (contentT == null)
+        {
+            GameObject contentGO = new GameObject("QuestsContent", typeof(RectTransform),
+                typeof(VerticalLayoutGroup));
+            Undo.RegisterCreatedObjectUndo(contentGO, "Create QuestsContent");
+            contentGO.transform.SetParent(page.transform, false);
+            contentT = contentGO.transform;
+        }
+
+        RectTransform contentRect = (RectTransform)contentT;
+        PlaceTopCentre(contentRect, -178f, new Vector2(820f, 540f));
+
+        VerticalLayoutGroup contentLayout = contentT.GetComponent<VerticalLayoutGroup>();
+        if (contentLayout == null) contentLayout = contentT.gameObject.AddComponent<VerticalLayoutGroup>();
+        contentLayout.spacing = 8f;
+        contentLayout.padding = new RectOffset(0, 0, 0, 0);
+        contentLayout.childAlignment = TextAnchor.UpperCenter;
+        contentLayout.childControlWidth = true;
+        contentLayout.childControlHeight = true;
+        contentLayout.childForceExpandWidth = true;
+        contentLayout.childForceExpandHeight = false;
+
+        Transform emptyT = EnsurePageText(page.transform, "QuestsEmpty",
+            "No quests yet — explore the Medina and the Palace.",
+            SoledarUITheme.BodySize, SoledarUITheme.Dim, FontStyle.Normal);
+        RectTransform emptyRect = (RectTransform)emptyT;
+        emptyRect.anchorMin = new Vector2(0.5f, 0.5f);
+        emptyRect.anchorMax = new Vector2(0.5f, 0.5f);
+        emptyRect.pivot = new Vector2(0.5f, 0.5f);
+        emptyRect.anchoredPosition = Vector2.zero;
+        emptyRect.sizeDelta = new Vector2(760f, 60f);
+        emptyT.gameObject.SetActive(false);
+
+        Button back = StylePauseButton(page.transform, "QuestsBackButton", "Back",
+            Vector2.zero, new Vector2(320f, 48f), PauseTone.Secondary);
+
+        RectTransform backRect = (RectTransform)back.transform;
+        backRect.anchorMin = new Vector2(0.5f, 0f);
+        backRect.anchorMax = new Vector2(0.5f, 0f);
+        backRect.pivot = new Vector2(0.5f, 0f);
+        backRect.anchoredPosition = new Vector2(0f, 64f);
+
+        // Back is the only focus stop on this informational page; explicit None
+        // keeps navigation from jumping to the covered pause actions.
+        Navigation navigation = back.navigation;
+        navigation.mode = Navigation.Mode.None;
+        back.navigation = navigation;
+
+        QuestsPanel panelComponent = page.GetComponent<QuestsPanel>();
+        SerializedObject pageSerialized = new SerializedObject(panelComponent);
+        SetObject(pageSerialized, "contentRoot", contentRect);
+        SetObject(pageSerialized, "summaryText", summaryT.GetComponent<Text>());
+        SetObject(pageSerialized, "emptyText", emptyT.GetComponent<Text>());
+        SetObject(pageSerialized, "backButton", back);
+        pageSerialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(panelComponent);
+
+        if (page.activeSelf)
+        {
+            Undo.RecordObject(page, "Hide QuestsPanel");
+            page.SetActive(false);
+        }
+
+        return panelComponent;
+    }
+
+    /// <summary>
     /// Builds/refreshes the options page inside the pause overlay. The page is a
     /// full-screen ink cover with a title, a runtime-filled content column and a
     /// Back button; SettingsPanel builds the rows so values always match the
@@ -1419,6 +1524,29 @@ public static class SoledarUIPolish
     }
 
     /* ================= helpers ================= */
+
+    /// <summary>
+    /// Reorders a known button sequence without moving unrelated children that
+    /// sit before the first button (the pause title).
+    /// </summary>
+    private static void OrderSiblings(params Button[] buttons)
+    {
+        int first = int.MaxValue;
+        foreach (Button button in buttons)
+        {
+            if (button != null)
+                first = Mathf.Min(first, button.transform.GetSiblingIndex());
+        }
+
+        if (first == int.MaxValue) return;
+
+        int index = first;
+        foreach (Button button in buttons)
+        {
+            if (button != null)
+                button.transform.SetSiblingIndex(index++);
+        }
+    }
 
     private static void SetNavigation(Button button, Button up, Button down)
     {

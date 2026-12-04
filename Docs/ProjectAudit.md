@@ -1,6 +1,6 @@
 # SOLEDAR — Project audit against the full blueprint
 
-Date: 2026-11-19 · Editor: Unity 6.3 (6000.3.x) · Scope: read of every script, scene, prefab and
+Date: 2026-11-19 · Updated: 2026-12-04 · Editor: Unity 6.3 (6000.3.x) · Scope: read of every script, scene, prefab and
 ScriptableObject in the repo, plus live play-mode checks where noted.
 
 This audit answers the blueprint's "first task" (inspect the project before building more) and
@@ -17,10 +17,11 @@ sets the order for the next phases. It records what is actually in the project, 
 | Enemies: Dust Crawler, Medina Guard, Medina Warden, Lost Soul (ranged) with data assets and state AI | Built | `Enemies/*`, `ScriptableObjects/Enemies/*` |
 | Boss: The Gatekeeper with phases, arena lock, boss bar, intro/death, reward | Built, verified | `Enemies/GatekeeperBoss.cs`, `World/BossArena.cs` |
 | World: Sunken Medina, Silent Palace, doors, keys, benches (save/rest/cp), room discovery, scene transitions | Built, verified | `Scenes/*`, `World/*` |
-| Persistence: versioned JSON save, health/position/keys/doors/abilities/bosses/rooms/items/dirhams/scene checkpoint, corrupt-file fallback | Built, verified | `Core/SaveManager.cs`, `Core/SaveApplier.cs` |
+| Persistence: versioned JSON save, health/position/keys/doors/abilities/bosses/rooms/items/charms/dirhams/scene checkpoint, corrupt-file fallback | Built, verified | `Core/SaveManager.cs`, `Core/SaveApplier.cs` |
 | Dialogue: data assets, typing, skip, speaker/body/hint hierarchy, NPC + one-item merchant chain | Built | `Dialogue/*` |
-| UI: main menu (New Game/Continue), pause (Resume/Main Menu/Quit), masks, Echo Energy meter, currency, boss bar, prompts, dialogue, banners, ink fader | Built, verified | `UI/*` |
+| UI: main menu (New Game/Continue), pause stack (Abilities, Map, Inventory, Quests, Settings, Main Menu, Quit), relic shop, masks, Echo Energy meter, currency, boss bar, prompts, dialogue, banners, ink fader | Built, verified | `UI/*` |
 | Echo Energy + Lantern healing: energy from landing hits, hold-to-focus heal, bench refill, HUD meter | Built, verified 2026-11-22 | `Player/PlayerEnergy.cs`, `Player/PlayerHealing.cs`, `UI/EnergyUI.cs` |
+| Quests: six authored assets, read-only projection of doors/bosses/abilities/relic ownership, pause log with summary and relic progress | Built, verified 2026-12-04 | `Core/QuestDefinition.cs`, `Core/QuestCatalog.cs`, `Core/QuestLog.cs`, `UI/QuestsPanel.cs` |
 | Camera follow + shake | Built (pre-Cinemachine) | `Combat/CameraShake.cs`, camera rig in scenes |
 
 Placeholder art across the board (`Docs/AssetRegister.md`): tiles, characters and UI are original
@@ -31,37 +32,42 @@ temporary shapes, not production art.
 Ordered by what blocks the 15–30 minute vertical slice, not by ambition.
 
 1. ~~No Echo Energy and no healing.~~ Done 2026-11-22: energy, focus healing, bench refill and HUD meter.
-   Still open: Lantern upgrades (heal count, focus speed) once there is an inventory.
-2. **No map.** `discoveredRooms` is persisted but nothing draws rooms, player position or markers.
-3. ~~**No inventory / charms / relics.**~~ Done 2026-11-29: seven relic assets, three-notch loadout,
+   Inventory now exists; Lantern upgrades (heal count, focus speed) remain open.
+2. ~~No map.~~ Done 2026-11-22/23: the pause Map page draws charted rooms, the player, benches and NPCs, with fog-of-war from `discoveredRooms`. Still open: collectible/boss markers and the city-wall/upper-medina rooms (including Aisha) outside the four charted Medina chambers.
+3. ~~No inventory / charms / relics.~~ Done 2026-11-29: seven relic assets, three-notch loadout,
    live effects, a pause Inventory page, six world pickups and the Relic Peddler shop (dirham prices
    are charged, purchases persist). Still open: relic art beyond the placeholder shapes and vendor dialogue.
-4. **No settings.** No volumes, resolution, fullscreen, screen-shake toggle, remapping.
+4. ~~No settings.~~ Done 2026-11-29: master/music/SFX volumes, fullscreen and screen-shake toggle,
+   stored in PlayerPrefs outside the run save. Still open: key/button remapping; music and SFX have no
+   audio sources yet.
 5. **No audio.** No AudioSources, mixer, music or SFX anywhere in the project (`AssetRegister` notes this).
-6. **Pause menu is four actions.** Blueprint asks for Inventory / Map / Abilities / Quests / Settings.
-   Abilities page done 2026-11-22 (base kit + saved unlocks, names/descriptions, Back); Inventory, Map,
-   Quests and Settings remain.
+6. ~~Pause menu is four actions.~~ Done 2026-12-04: eight-action stack with Abilities, Map, Inventory,
+   Quests, Settings, Main Menu and Quit, plus the vendor-opened relic shop. All blueprint pause
+   submenus now exist.
 7. **Two gameplay regions, not six.** Sunken Medina and Silent Palace are built; Kasbah, Dunes,
    Cistern, Sanctum are not. The vertical slice only needs Medina, so this is intentional for now.
-8. **No quest system, no save slots, no language/localisation, no Steam layer.** Expected later.
+8. ~~No quest system.~~ Done 2026-12-04: six authored quests and a read-only pause log projected from
+   existing save flags; no schema bump. Still open: save slots, language/localisation and the Steam
+   layer. Quest rewards, turn-in steps and a tracking HUD are not built.
 9. **No automated tests.** 0 test files; verification has been manual/MCP-driven per phase.
-10. **Ability set is partial.** Dash and double jump exist; Shadow Passage, Lantern heal and
-    Descent of Ash (ground slam) are missing. Ability gates exist (`Core/AbilityGate.cs`) for doors.
+10. ~~Ability set is partial.~~ Updated 2026-12-04: dash, double jump (Wind of the Atlas), Shadow
+    Passage, Lantern heal and Descent of Ash exist; `AbilityGate` blocks use saved abilities. No new
+    ability is required for the current slice.
 
 ## 3. Recommended order for the next increments
 
 Each is small enough to finish and verify in one pass, and each unblocks the next.
 
-1. ~~**Pause: Abilities panel**~~ Done 2026-11-22: `Core/AbilityCatalog.cs`, `UI/AbilitiesPanel.cs`,
-   pause button + page wired in both regions, HUD now sits under the pause overlay.
-   Remaining pause submenus: Map, Inventory, Quests, Settings.
-2. **Map: single-region room map** — rooms as simple authored rects per scene, fog-of-war driven by
-   `discoveredRooms`, player marker, bench markers. Same UI language as the pause menu.
-3. **Settings: audio/video basics** — master/music/SFX volume, fullscreen, screen-shake toggle,
-   persisted in `SaveManager`.
-4. **Audio pass** — music per region and combat/movement SFX once licensed or original assets exist.
-5. ~~**Charms/inventory**~~ Done 2026-11-29 (see DevLog): definitions, slots, effects, inventory page,
-   world pickups and a dirham-priced relic shop.
+1. ~~**Pause submenus**~~ Done: Abilities (2026-11-22), Map (2026-11-22/23), Inventory + charms
+   (2026-11-29), Settings (2026-11-29), Quests (2026-12-04). The pause stack now has eight actions
+   and the vendor-opened relic shop.
+2. **Audio pass** — music per region and combat/movement SFX once licensed or original assets exist.
+   This is the largest remaining slice gap: `Assets/Audio` has no clips and there are no
+   AudioSources or mixer.
+3. **Quest depth (optional)** — the page is a read-only projection; add rewards, turn-in steps or a
+   tracking HUD only if the vertical slice needs them.
+4. **Content** — build the remaining regions (Kasbah, Dunes, Cistern, Sanctum) after the vertical slice.
+5. **Platform/tests** — save slots, localisation, Steam layer and automated tests.
 
 ## 4. Technical notes for whoever continues
 
@@ -69,9 +75,12 @@ Each is small enough to finish and verify in one pass, and each unblocks the nex
   `UI/SoledarUITheme.cs` tokens (display 84 / title 40 / heading 22 / body 21 / label 20 / small 15).
 - The MCP `RunCommand` reports only its own assembly; after editing project scripts, check
   `Unity_GetConsoleLogs` for real compile errors before trusting "command executed".
+- When the MCP relay is unavailable, a temporary `[InitializeOnLoad]` editor runner plus a play-mode
+  probe works. Remove both scripts, refresh Unity, and confirm a clean recompile and an unchanged save
+  hash before committing.
 - Play-mode frames freeze when the editor is unfocused: set `Application.runInBackground = true`
   during a test and revert `PlayerSettings.runInBackground` afterwards.
 - Game view is 568×473; use a temporary camera + RenderTexture for readable HUD captures, and read
   colors numerically — the offscreen capture can render darker than the real overlay canvas.
-- No commits made; working tree holds all changes. `Assets/_Recovery/`, `.agents/` and
-  `ProjectSettings/Packages/com.unity.ai.assistant/` are pre-existing untracked files.
+- The project is under git; see `git log` for the latest committed increment. `Assets/_Recovery/`,
+  `.agents/` and `ProjectSettings/Packages/com.unity.ai.assistant/` are pre-existing untracked files.

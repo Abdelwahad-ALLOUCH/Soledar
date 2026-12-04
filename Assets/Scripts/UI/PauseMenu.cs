@@ -23,6 +23,8 @@ using UnityEngine.UI;
 ///   - mapPanel:       "PausePanel/MapPanel" (MapPanel)
 ///   - inventoryButton:"PausePanel/InventoryButton" (opens the relic inventory)
 ///   - inventoryPanel: "PausePanel/InventoryPanel" (InventoryPanel)
+///   - questsButton:   "PausePanel/QuestsButton" (opens the quest log)
+///   - questsPanel:    "PausePanel/QuestsPanel" (QuestsPanel)
 ///   - shopPanel:      "PausePanel/ShopPanel" (relic shop, opened by a CharmVendor)
 ///   - settingsButton: "PausePanel/SettingsButton" (opens the options page)
 ///   - settingsPanel:  "PausePanel/SettingsPanel" (SettingsPanel)
@@ -41,6 +43,8 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private MapPanel mapPanel;
     [SerializeField] private Button inventoryButton;
     [SerializeField] private InventoryPanel inventoryPanel;
+    [SerializeField] private Button questsButton;
+    [SerializeField] private QuestsPanel questsPanel;
     [SerializeField] private CharmShopPanel shopPanel;
     [SerializeField] private Button settingsButton;
     [SerializeField] private SettingsPanel settingsPanel;
@@ -86,6 +90,12 @@ public class PauseMenu : MonoBehaviour
         if (inventoryPanel != null)
             inventoryPanel.Closed += RestoreInventoryFocus;
 
+        if (questsButton != null)
+            questsButton.onClick.AddListener(OpenQuests);
+
+        if (questsPanel != null)
+            questsPanel.Closed += RestoreQuestsFocus;
+
         if (shopPanel != null)
             shopPanel.Closed += HandleShopClosed;
 
@@ -126,6 +136,7 @@ public class PauseMenu : MonoBehaviour
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
         if (inventoryPanel != null) inventoryPanel.Close();
+        if (questsPanel != null) questsPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
         if (shopPanel != null) shopPanel.Close();
 
@@ -152,6 +163,7 @@ public class PauseMenu : MonoBehaviour
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
         if (inventoryPanel != null) inventoryPanel.Close();
+        if (questsPanel != null) questsPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
         if (shopPanel != null) shopPanel.Close();
 
@@ -186,6 +198,7 @@ public class PauseMenu : MonoBehaviour
         if (abilitiesPanel != null) abilitiesPanel.Close();
         if (mapPanel != null) mapPanel.Close();
         if (inventoryPanel != null) inventoryPanel.Close();
+        if (questsPanel != null) questsPanel.Close();
         if (settingsPanel != null) settingsPanel.Close();
         if (shopPanel != null) shopPanel.Close();
 
@@ -243,6 +256,18 @@ public class PauseMenu : MonoBehaviour
         inventoryPanel.Open();
     }
 
+    /// <summary>Shows the quest log on top of the pause overlay.</summary>
+    public void OpenQuests()
+    {
+        if (questsPanel == null)
+        {
+            Debug.LogWarning("[PauseMenu] No QuestsPanel wired — the page cannot open.", this);
+            return;
+        }
+
+        questsPanel.Open();
+    }
+
     /// <summary>
     /// Opens the relic shop from a merchant. A shop needs the same freeze as
     /// the pause menu, so it pauses first and then shows its page; Back closes
@@ -297,6 +322,13 @@ public class PauseMenu : MonoBehaviour
     {
         if (EventSystem.current != null && inventoryButton != null)
             EventSystem.current.SetSelectedGameObject(inventoryButton.gameObject);
+    }
+
+    /// <summary>Returns focus to Quests after its page closes.</summary>
+    private void RestoreQuestsFocus()
+    {
+        if (EventSystem.current != null && questsButton != null)
+            EventSystem.current.SetSelectedGameObject(questsButton.gameObject);
     }
 
     /// <summary>Returns focus to Settings after its page closes.</summary>

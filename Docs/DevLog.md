@@ -1092,3 +1092,31 @@ Goal: the other half of the relic feature — dirhams had almost no sink, and ev
 - Both regions have exactly one ShopPanel wired into their `PauseMenu`; compile clean and no missing components; the user save was restored (empty charm arrays, 75 dirhams).
 
 **Limitations:** prices/stock were exercised through the page's click handlers, not hands-on mouse/gamepad; the peddler has no dialogue or art beyond the amber square; the editor needed an explicit `AssetDatabase.Refresh()` before the setup tool picked up source edits (worth remembering when a scene change does not appear).
+
+### Quests page and derived quest log (2026-12-04)
+
+Goal: finish the last pause submenu from the blueprint without adding a second progression state that could drift from the save.
+
+**Data — `Core/QuestDefinition.cs`, `Core/QuestCatalog.cs`, `Core/QuestLog.cs`**
+
+- `QuestDefinition` is a ScriptableObject with id/title/summary/objective/reward, sort order, one completion source (`DoorOpen`, `BossDefeated`, `AbilityUnlocked`, `AllCharmsOwned`, or `None`) and optional reveal gates (`revealAbility`, `revealRoomId`).
+- `QuestCatalog` loads `Assets/Resources/Quests`, orders by `sortOrder` then title, and rejects duplicate/blank ids with a console error. Six assets are authored: The Cartographer's Seal, The Wind of the Atlas, The Palace Gate, The Gatekeeper, Shadow Passage and Relics of Soledar.
+- `QuestLog` is a read-only projection of existing save flags: opened doors, defeated bosses, owned abilities and owned relics. It adds no save fields and does not bump the v4 schema. Completed quests stay visible; active quests respect their reveal gate. Shadow Passage is hidden until `windOfAtlas` is owned.
+- Relics use `CharmCatalog.GetOwned`, which includes base-owned relics, so the Zellige Heart counts toward `1 / 7` on the current save.
+
+**Page — `UI/QuestsPanel.cs` + `SoledarUIPolish.EnsureQuestsPanel`**
+
+- The pause page has a QUESTS title, an `n ACTIVE · n COMPLETE` summary (or `NO QUESTS CHARTED` / `ALL QUESTS COMPLETE`), a generated row column and Back. Each row shows title, ACTIVE/COMPLETE, objective, reward and, for Relics of Soledar, `n / 7 relics`.
+- Back is the only focus stop; opening the page selects Back, closing it returns focus to the Quests button. The page is informational and does not write the save.
+- `PauseMenu` gains `questsButton`/`questsPanel`, `OpenQuests`, `RestoreQuestsFocus`, and closes the page on pause/resume/return-to-main-menu.
+- The pause stack is now eight actions at a 60 px step: Resume 44, Abilities -16, Map -76, Inventory -136, Quests -196, Settings -256, Main Menu -316, Quit -376. Navigation is one chain from Inventory → Quests → Settings. `SoledarQuestSetup.Setup` creates the assets and runs the existing charm/UI setup idempotently in both scenes; existing quest assets are kept so Inspector edits survive.
+
+**Verified in play mode (SunkenMedina, current save, temporary probe removed; 52/52 checks):**
+
+- Derived data: five visible quests, three active and two complete; Palace Gate and Gatekeeper complete; Cartographer's Seal and Wind of the Atlas active; Shadow Passage hidden; Relics of Soledar active at `1 / 7`.
+- The Quests button opens the page; summary reads `3 ACTIVE · 2 COMPLETE`; five rows are generated with the expected titles and statuses; the relic row shows `1 / 7 relics`; Back is focused.
+- Back closes the page, returns focus to Quests, keeps `timeScale` at 0, and Resume restores `timeScale` 1. Settings still opens and closes with focus returning to its button after the stack shift.
+- Both scenes contain one inactive, wired Quests page; the pause buttons and up/down chain serialize correctly. The scene diff contains only the new Quests UI and the expected pause-stack moves/navigation edits; no world-object lines.
+- Compile clean after removing the probe; live save remained byte-identical: SHA-256 `1047138E700B27750F34D5F5BBE528B93692CE892D8FA6F5D98BC884913C4882` (844 bytes, v4, 75 dirhams, empty charm arrays).
+
+**Limitations:** the probe exercised the current save only; it did not unlock Wind of the Atlas to show the sixth row, complete the relic set, or drive the page with hands-on mouse/gamepad input (buttons were invoked through their `onClick` handlers). Quest states are a projection of existing flags, not a separate quest state machine, and there are no quest rewards, turn-in steps or tracking HUD. The page rebuilds when opened; live completion while the page is already open was not tested.
