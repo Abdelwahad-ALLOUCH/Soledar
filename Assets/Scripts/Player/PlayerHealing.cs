@@ -110,6 +110,7 @@ public class PlayerHealing : MonoBehaviour
             IsFocusing = true;
             focusTimer = 0f;
             movement.SetMovementLocked(true);
+            GameAudio.PlaySfx(AudioId.Lantern, 0.45f, 0.95f);
         }
 
         focusTimer += Time.deltaTime;

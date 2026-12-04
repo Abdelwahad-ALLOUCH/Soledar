@@ -69,6 +69,7 @@ public class EnemyAttack : MonoBehaviour
                     phase = Phase.Lunge;
                     phaseTimer = data != null ? data.lungeDuration : 0.25f;
                     ClearTint();
+                    GameAudio.PlaySfx(AudioId.EnemyLunge, 0.55f, UnityEngine.Random.Range(0.95f, 1.05f));
                 }
                 break;
 

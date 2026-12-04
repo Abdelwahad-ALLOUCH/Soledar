@@ -63,6 +63,7 @@ public class CollectibleKey : MonoBehaviour
         // Persistence (Phase 4): record + auto-save, then unlock the target door
         // (which records + saves its own open state).
         SaveManager.EnsureInstance().MarkKeyCollected(keyName);
+        GameAudio.PlaySfx(AudioId.Pickup, 0.85f, 1.2f);
 
         if (targetDoor != null)
             targetDoor.Unlock(keyName);

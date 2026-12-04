@@ -31,6 +31,8 @@ public class ForgottenBench : MonoBehaviour, IInteractable
 
     public void Interact(GameObject interactor)
     {
+        GameAudio.PlaySfx(AudioId.Lantern, 0.55f, 0.9f);
+
         if (cachedRespawn == null) cachedRespawn = interactor.GetComponent<PlayerRespawn>();
         if (cachedHealth == null) cachedHealth = interactor.GetComponent<PlayerHealth>();
         if (cachedEnergy == null) cachedEnergy = interactor.GetComponent<PlayerEnergy>();

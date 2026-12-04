@@ -132,6 +132,8 @@ public class BossArena : MonoBehaviour
 
     private void EndFight()
     {
+        GameAudio.PlaySfx(AudioId.BossDeath, 1f, 0.9f);
+
         FightActive = false;
         if (playerHealth != null) playerHealth.OnDied -= HandlePlayerDeath;
 

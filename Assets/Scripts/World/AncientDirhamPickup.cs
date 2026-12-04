@@ -21,6 +21,7 @@ public class AncientDirhamPickup : MonoBehaviour
 
         save.MarkItemCollected(itemId);
         save.AddDirhams(collected, itemId);
+        GameAudio.PlaySfx(AudioId.Pickup, 0.7f, 1.1f);
         Destroy(gameObject);
     }
 }

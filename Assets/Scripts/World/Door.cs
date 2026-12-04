@@ -38,12 +38,12 @@ public class Door : MonoBehaviour
         sprite = GetComponent<SpriteRenderer>();
 
         if (!startLocked && !IsOpen)
-            Open();
+            Open(false);
 
         // Restore saved open state (Persistence, Phase 4). Open() re-records
         // the door, but MarkDoorOpen skips duplicates so no extra file write.
         if (!IsOpen && SaveManager.EnsureInstance().IsDoorOpen(doorName))
-            Open();
+            Open(false);
     }
 
     /// <summary>Called by a CollectibleKey when it is picked up.</summary>
@@ -59,8 +59,11 @@ public class Door : MonoBehaviour
         Open();
     }
 
-    private void Open()
+    private void Open(bool playSound = true)
     {
+        if (playSound)
+            GameAudio.PlaySfx(AudioId.DoorOpen, 0.8f, 1f);
+
         IsOpen = true;
 
         // Auto-save the open state (Phase 4). No-ops for already-recorded doors.

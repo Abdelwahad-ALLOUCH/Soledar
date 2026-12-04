@@ -143,6 +143,9 @@ public class PlayerHealth : MonoBehaviour
         if (OnDamaged != null) OnDamaged();
         if (OnHealthChanged != null) OnHealthChanged(CurrentHealth, MaxHealth);
 
+        if (CurrentHealth > 0)
+            GameAudio.PlaySfx(AudioId.PlayerHurt, 0.75f, 1f);
+
         if (CurrentHealth <= 0)
             Die();
     }
@@ -180,6 +183,9 @@ public class PlayerHealth : MonoBehaviour
 
         if (CurrentHealth != before && OnHealthChanged != null)
             OnHealthChanged(CurrentHealth, MaxHealth);
+
+        if (CurrentHealth != before)
+            GameAudio.PlaySfx(AudioId.Lantern, 0.65f, 1.1f);
 
         return CurrentHealth - before;
     }
@@ -243,6 +249,7 @@ public class PlayerHealth : MonoBehaviour
 
         IsDead = true;
         IsStunned = false;
+        GameAudio.PlaySfx(AudioId.PlayerDeath, 0.9f, 1f);
         Debug.Log("[PlayerHealth] Player died — respawn sequence starting (Player GameObject stays alive).", this);
 
         if (OnDied != null) OnDied();

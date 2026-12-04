@@ -124,6 +124,7 @@ public class GatekeeperBoss : MonoBehaviour
         boundsKnown = true;
         IsAwake = true;
         EnterState(State.Choosing, chooseDelay);
+        GameAudio.PlaySfx(AudioId.BossRoar, 0.9f, 0.9f);
         Debug.Log("[GatekeeperBoss] The Gatekeeper awakens.", this);
     }
 
@@ -164,6 +165,7 @@ public class GatekeeperBoss : MonoBehaviour
         phase2 = true;
         volleyCount = phase2VolleyCount;
         sweepSpeed = phase2SweepSpeed;
+        GameAudio.PlaySfx(AudioId.BossPhase, 1f, 0.95f);
         if (sprite != null)
         {
             restingColor = new Color(0.85f, 0.32f, 0.22f, 1f); // angry tint becomes the resting color
@@ -282,11 +284,13 @@ public class GatekeeperBoss : MonoBehaviour
     {
         if (player != null)
             sweepDirection = player.position.x > transform.position.x ? 1 : -1;
+        GameAudio.PlaySfx(AudioId.BossSweep, 0.9f, 1f);
         EnterState(State.Sweep, sweepDuration);
     }
 
     private void StartVolley()
     {
+        GameAudio.PlaySfx(AudioId.BossVolley, 0.8f, 1f);
         for (int i = 0; i < volleyCount; i++)
         {
             float spread = volleyCount > 1
@@ -314,6 +318,8 @@ public class GatekeeperBoss : MonoBehaviour
     {
         if (state != State.Slam) return;
         if (((1 << collision.gameObject.layer) & groundLayer) == 0) return;
+
+        GameAudio.PlaySfx(AudioId.BossSlam, 1f, 0.85f);
 
         // Shockwave on landing: damages the player inside the radius.
         if (player != null && !IsPlayerDead())

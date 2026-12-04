@@ -57,6 +57,7 @@ public class BossProjectile : MonoBehaviour
         if (player != null && !player.IsDead)
         {
             Vector2 direction = (player.transform.position - transform.position).normalized;
+            GameAudio.PlaySfx(AudioId.ProjectileImpact, 0.7f, UnityEngine.Random.Range(0.96f, 1.04f));
             player.TakeDamage(damage, direction);
             Destroy(gameObject);
             return;
@@ -66,6 +67,9 @@ public class BossProjectile : MonoBehaviour
             return; // sail through bounce pads
 
         if (((1 << other.gameObject.layer) & groundLayer) != 0)
+        {
+            GameAudio.PlaySfx(AudioId.ProjectileImpact, 0.55f, UnityEngine.Random.Range(0.96f, 1.04f));
             Destroy(gameObject); // landed on solid ground → pop
+        }
     }
 }

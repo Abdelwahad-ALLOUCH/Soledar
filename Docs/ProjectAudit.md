@@ -38,9 +38,11 @@ Ordered by what blocks the 15–30 minute vertical slice, not by ambition.
    live effects, a pause Inventory page, six world pickups and the Relic Peddler shop (dirham prices
    are charged, purchases persist). Still open: relic art beyond the placeholder shapes and vendor dialogue.
 4. ~~No settings.~~ Done 2026-11-29: master/music/SFX volumes, fullscreen and screen-shake toggle,
-   stored in PlayerPrefs outside the run save. Still open: key/button remapping; music and SFX have no
-   audio sources yet.
-5. **No audio.** No AudioSources, mixer, music or SFX anywhere in the project (`AssetRegister` notes this).
+   stored in PlayerPrefs outside the run save, and the volume sliders drive the live audio layer
+   (2026-12-04). Still open: key/button remapping.
+5. ~~No audio.~~ Done 2026-12-04: `GameAudio` with a per-region ambience bed and a 12-voice SFX pool,
+   22 hooked one-shots and runtime player footsteps. Still open: a mixer (groups/snapshots/ducking),
+   spatialised world sound and original music.
 6. ~~Pause menu is four actions.~~ Done 2026-12-04: eight-action stack with Abilities, Map, Inventory,
    Quests, Settings, Main Menu and Quit, plus the vendor-opened relic shop. All blueprint pause
    submenus now exist.
@@ -61,9 +63,8 @@ Each is small enough to finish and verify in one pass, and each unblocks the nex
 1. ~~**Pause submenus**~~ Done: Abilities (2026-11-22), Map (2026-11-22/23), Inventory + charms
    (2026-11-29), Settings (2026-11-29), Quests (2026-12-04). The pause stack now has eight actions
    and the vendor-opened relic shop.
-2. **Audio pass** — music per region and combat/movement SFX once licensed or original assets exist.
-   This is the largest remaining slice gap: `Assets/Audio` has no clips and there are no
-   AudioSources or mixer.
+2. ~~**Audio pass**~~ Done 2026-12-04: region ambience, combat/movement SFX, Settings-driven volumes.
+   Remaining polish: mixer groups/ducking, spatialised enemy and projectile sound, original music.
 3. **Quest depth (optional)** — the page is a read-only projection; add rewards, turn-in steps or a
    tracking HUD only if the vertical slice needs them.
 4. **Content** — build the remaining regions (Kasbah, Dunes, Cistern, Sanctum) after the vertical slice.

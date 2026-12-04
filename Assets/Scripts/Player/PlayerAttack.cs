@@ -144,6 +144,8 @@ public class PlayerAttack : MonoBehaviour
     /// </summary>
     private void PerformDownStrike(AttackComboData.AttackStep step)
     {
+        GameAudio.PlaySfx(AudioId.SwordSwing, 0.65f, 0.95f);
+
         int damage = (step != null ? step.damage : fallbackDamage) + damageBonus;
         Vector2 origin = (Vector2)transform.position + Vector2.down * (downAttackRange * 0.6f);
         bool connected = false;
@@ -184,6 +186,7 @@ public class PlayerAttack : MonoBehaviour
     private void PerformNextStep()
     {
         AttackComboData.AttackStep step = ResolveStep();
+        GameAudio.PlaySfx(AudioId.SwordSwing, 0.65f, 1f);
 
         int damage = (step != null ? step.damage : fallbackDamage) + damageBonus;
         float range = step != null ? step.range : fallbackRange;

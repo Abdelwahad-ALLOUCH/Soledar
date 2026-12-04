@@ -9,8 +9,9 @@ using UnityEngine;
 /// are loaded before the first scene and written on every change (the Settings
 /// page is the only writer).
 ///
-/// Music and SFX are stored for the audio pass; there are no audio sources yet.
-/// Master volume applies immediately through AudioListener.volume.
+/// Master volume applies immediately through AudioListener.volume. GameAudio
+/// polls MusicVolume/SfxVolume every frame, so the sliders also affect the
+/// persistent ambience and one-shot voice pool without extra events.
 /// </summary>
 public static class GameSettings
 {

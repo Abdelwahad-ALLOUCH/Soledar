@@ -29,6 +29,7 @@ public class LostSoulRanged : MonoBehaviour
         transform.position = new Vector3(basePosition.x, basePosition.y + Mathf.Sin(Time.time * 2f) * hoverHeight, basePosition.z);
         if (player == null || Time.time < nextShot || Vector2.Distance(transform.position, player.position) > detectionRange) return;
         BossProjectile shot = BossProjectile.Create(transform.position, sprite);
+        GameAudio.PlaySfx(AudioId.BossVolley, 0.45f, 1.15f);
         shot.Launch(((Vector2)(player.position - transform.position)).normalized * projectileSpeed);
         nextShot = Time.time + fireInterval;
     }

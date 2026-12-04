@@ -1120,3 +1120,37 @@ Goal: finish the last pause submenu from the blueprint without adding a second p
 - Compile clean after removing the probe; live save remained byte-identical: SHA-256 `1047138E700B27750F34D5F5BBE528B93692CE892D8FA6F5D98BC884913C4882` (844 bytes, v4, 75 dirhams, empty charm arrays).
 
 **Limitations:** the probe exercised the current save only; it did not unlock Wind of the Atlas to show the sixth row, complete the relic set, or drive the page with hands-on mouse/gamepad input (buttons were invoked through their `onClick` handlers). Quest states are a projection of existing flags, not a separate quest state machine, and there are no quest rewards, turn-in steps or tracking HUD. The page rebuilds when opened; live completion while the page is already open was not tested.
+
+### Audio pass: region ambience and gameplay SFX (2026-12-04)
+
+Goal: close the audit's largest remaining slice gap — the game had Settings sliders but no sound at all.
+
+**Clips — `Assets/Resources/Audio/`**
+
+- 22 one-shots under `SFX/`: sword swing, flesh/metal hits, player hurt/death, enemy death/lunge, jump, land, dash, sand and stone footsteps, pickup, door, the boss set (roar, phase, slam, sweep, volley, death), projectile impact and the Lantern.
+- Two looping ambience beds under `Ambience/`: `DesertNight` (menu + Sunken Medina, 180 s) and `PalaceDrips` (Silent Palace, 121 s).
+- `Scripts/Editor/SoledarAudioImportSettings.cs` is an `AssetPostprocessor` that sets ambience to Streaming/Vorbis (quality 0.7, background load) and one-shots to DecompressOnLoad/PCM; `Tools > Soledar > Reimport Audio Clips` forces a reimport after changes. Source WAVs total ~62 MB and stay uncompressed in the repo; the build gets the compressed forms.
+
+**Runtime — `Core/GameAudio.cs`**
+
+- A persistent `[GameAudio]` object created before the first scene. It owns one looping `AudioSource` (the "music" bed) and a pool of 12 2D one-shot voices; it survives scene loads and re-creates itself after a domain reload without duplicating.
+- Static API: `PlaySfx(AudioId, volume, pitch)` and `PlayFootstep()`. Clips load from `Resources` on first use and are cached; a missing clip warns once per id instead of spamming.
+- Ambience switches on `sceneLoaded`: `SilentPalace` → `PalaceDrips`, everything else → `DesertNight`. `MusicVolume`/`SfxVolume` are polled every frame so the existing Settings sliders drive the live sources with no new event plumbing; master volume still goes through `AudioListener.volume`.
+- `PlayerAudio` is attached to the player at runtime (found through `PlayerMovement`), so no prefab or scene serialisation changed.
+
+**Hooks (all through `GameAudio.PlaySfx`, with small random pitch variation)**
+
+- Player: swing (both the ground combo and the air slash), hurt, death, Lantern heal, plus `PlayerAudio` footsteps (0.38–0.24 s cadence by speed), jump, land and dash. `Footstep` picks sand or stone by scene.
+- Enemies: lunge windup, death, and a hit sound chosen as metal for the Gatekeeper/Medina Warden and flesh otherwise.
+- Boss: roar on wake, phase-change sting, sweep, volley, slam, and death from `BossArena`.
+- World: key/dirham/relic pickups (pitched differently so the three read apart), door open (skipped when a saved door re-opens on load), bench rest, enemy projectiles and their impacts.
+
+**Verified in play mode (SunkenMedina, temporary harness removed; 15/15 checks):**
+
+- `[GameAudio]` exists, 13 `AudioSource`s (1 ambience + 12 voices), `DesertNight` loaded and looping.
+- All 22 `AudioId`s dispatched a voice; zero `[GameAudio]` warnings, so no clip path is missing.
+- `PlayerAudio` attached itself to the player; `PlayFootstep` runs; `PalaceDrips` resolves as a resource.
+- Setting Music to 0.25 and SFX to 0.4 through `GameSettings` reached the live sources within two frames; `AudioListener.volume` matched the master setting. Values restored afterwards.
+- Compile clean (`EditorUtility.scriptCompilationFailed == false`), console warnings 0.
+
+**Limitations:** this editor session has no audio device, so the checks prove dispatch, clip resolution and volume wiring, not that sound is audible — a hands-on listen is still needed. The palace ambience switch was not observed live (the palace scene was not loaded during the pass; the clip and the mapping were checked separately); pause does not duck ambience; no mixer groups, snapshots or spatialisation yet; clips are placeholder/library sounds.

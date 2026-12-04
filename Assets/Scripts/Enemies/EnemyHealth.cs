@@ -98,6 +98,12 @@ public class EnemyHealth : MonoBehaviour
     {
         if (IsDead || dying || damage <= 0) return;
 
+        bool armored = GetComponent<GatekeeperBoss>() != null || GetComponent<MedinaWarden>() != null;
+        GameAudio.PlaySfx(
+            armored ? AudioId.SwordHitMetal : AudioId.SwordHitFlesh,
+            0.8f,
+            UnityEngine.Random.Range(0.96f, 1.04f));
+
         CurrentHealth = Mathf.Max(0, CurrentHealth - damage);
 
         if (rb != null)
@@ -151,6 +157,7 @@ public class EnemyHealth : MonoBehaviour
 
         IsDead = true;
         IsStunned = false;
+        GameAudio.PlaySfx(AudioId.EnemyDeath, 0.8f, UnityEngine.Random.Range(0.95f, 1.05f));
         Debug.Log($"[EnemyHealth] '{name}' died.", this);
         if (OnDied != null) OnDied();
 

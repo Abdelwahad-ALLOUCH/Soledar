@@ -75,6 +75,7 @@ public class CharmPickup : MonoBehaviour
         }
 
         save.MarkCharmOwned(charm.id);
+        GameAudio.PlaySfx(AudioId.Pickup, 0.85f, 1.35f);
         Debug.Log($"[CharmPickup] Found relic '{charm.displayName}' ({charm.id}) — equip it in the pause Inventory.", this);
         Destroy(gameObject);
     }
